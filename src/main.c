@@ -4774,7 +4774,17 @@ int eof_initialize(int argc, char * argv[])
 	eof_log(EOF_VERSION_STRING, 0);
 
 	show_mouse(NULL);
-	eof_load_config("eof.cfg");
+	#ifdef ALLEGRO_LEGACY
+		ALLEGRO_PATH * path = al_get_standard_path(ALLEGRO_USER_SETTINGS_PATH);
+		if(path)
+		{
+			al_set_path_filename(path, "eof.cfg");
+			eof_load_config(al_path_cstr(path, '/'));
+			al_destroy_path(path);
+		}
+	#else
+		eof_load_config("eof.cfg");
+	#endif
 	if((eof_log_level >= 0) && (eof_log_level <= 3))
 	{	//If the logging level is valid
 		(void) snprintf(eof_log_string, sizeof(eof_log_string) - 1, "Logging level set to %s", logging_level[(unsigned)eof_log_level]);
@@ -5519,7 +5529,17 @@ void eof_exit(void)
 	//Delete the undo/redo related files
 	(void) eof_validate_temp_folder();	//Attempt to set the current working directory if it isn't EOF's executable/resource folder
 
-	eof_save_config("eof.cfg");
+	#ifdef ALLEGRO_LEGACY
+		ALLEGRO_PATH * path = al_get_standard_path(ALLEGRO_USER_SETTINGS_PATH);
+		if(path)
+		{
+			al_set_path_filename(path, "eof.cfg");
+			eof_save_config(al_path_cstr(path, '/'));
+			al_destroy_path(path);
+		}
+	#else
+		eof_save_config("eof.cfg");
+	#endif
 	if(!exists("eof.cfg"))
 	{
 		FILE *fp;
@@ -6220,6 +6240,9 @@ int main(int argc, char * argv[])
 	#endif
 
 	#ifdef ALLEGRO_LEGACY
+		ALLEGRO_PATH * path;
+
+		/* initialize everything needed to handle logic timing */
 		timer = al_create_timer(1.0 / (float)eof_logic_rate);
 		if(!timer)
 		{
@@ -6234,6 +6257,16 @@ int main(int argc, char * argv[])
 		}
 		al_register_event_source(queue, al_get_timer_event_source(timer));
 		al_start_timer(timer);
+
+		/* set up everything needed so we can get the correct folders for saving data */
+		al_set_org_name("tcubedsoftware");
+		al_set_app_name("EOF");
+		path = al_get_standard_path(ALLEGRO_USER_SETTINGS_PATH);
+		if(path)
+		{
+			al_make_directory(al_path_cstr(path, '/'));
+			al_destroy_path(path);
+		}
 	#endif
 
 	eof_log("\tEntering main program loop", 1);
