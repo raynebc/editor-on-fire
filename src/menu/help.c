@@ -319,7 +319,17 @@ int eof_reload_config(void)
 	unsigned current_diff = eof_note_type;
 
 	eof_default_ini_settings = 0;	//Erase any loaded default INI settings, they will be reloaded
-	eof_load_config("eof.cfg");
+	#ifdef ALLEGRO_LEGACY
+		ALLEGRO_PATH * path = al_get_standard_path(ALLEGRO_USER_SETTINGS_PATH);
+		if(path)
+		{
+			al_set_path_filename(path, "eof.cfg");
+			eof_load_config(al_path_cstr(path, '/'));
+			al_destroy_path(path);
+		}
+	#else
+		eof_load_config("eof.cfg");
+	#endif
 
 	eof_selected_track = current_track;	//Restore the track difficulty that was in effect
 	eof_note_type = current_diff;
