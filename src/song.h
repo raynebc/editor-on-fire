@@ -111,8 +111,8 @@
 #define EOF_NOTE_TFLAG_COMBINE        256	//This flag will represent a note that was marked as ignored because its sustain is to be combined with that of a chordnote during RS2 export
 #define EOF_NOTE_TFLAG_NO_LN          512	//This flag will indicate that the linknext status of the affected note is to be interpreted to be not set, due to how chordnotes and linked single notes can be combined, during RS2 export
 #define EOF_NOTE_TFLAG_CCHANGE       1024	//This flag will indicate that a note is a chord change from RS import's perspective (for determining manually defined handshape phrases)
-#define EOF_NOTE_TFLAG_HIGHLIGHT     2048	//This flag will represent a note that is highlighted (in cyan by default, instead of the yellow used for static highlighting) in the editor window (non permanent, such as for toggleable highlighting options)
-#define EOF_NOTE_TFLAG_MINLENGTH     4096	//This flag will indicate that a temporary ignored note added for the chordnote mechanism needs to RS2 export with a minimum length of 1ms
+#define EOF_NOTE_TFLAG_HIGHLIGHT     2048	//This flag will represent a note that is temporarily highlighted (in cyan by default, instead of the yellow used for static highlighting), in the editor window when the option to highlight notes that are not grid snapped is enabled
+#define EOF_NOTE_TFLAG_HIGHLIGHT2     4096	//This flag will represent a note that is temporarily highlighted (in cyan by default, instead of the yellow used for static highlighting), in the editor window when the option to highlight notes that are within arpeggio phrases is enabled
 #define EOF_NOTE_TFLAG_LN            8192	//This flag will indicate that the affected chord has chordify status and the chord tag should RS2 export with the linknext tag overridden to be enabled, which will cause the chord to link to the temporary single notes written for the chord
 #define EOF_NOTE_TFLAG_HD           16384	//This flag will indicate that the affected chord should export with high density regardless of the value of the regular high density flag
 #define EOF_NOTE_TFLAG_GHL_W3       32768	//This flag will indicate that the affected note is a "N 2 #" white 3 note being imported from a Feedback file instead of "N 5 #" toggle HOPO notation, since they are both stored as a lane 6 bitmask
@@ -124,6 +124,7 @@
 #define EOF_NOTE_TFLAG_GRACE      1048576	//This flag will indicate that the note was defined in an imported guitar pro file as a before the beat grace note, which can be converted to flam notes in the case of a percussion track
 #define EOF_NOTE_TFLAG_OPEN_STRUM 2097152	//This flag will indicate that the note was imported via MIDI as a Sysex marked open strum marker, which will need to have its note mask converted to discard the lane 1 gem (a limitation of this Sysex notation is that it can't denote an open chord of just a lane 1 gem)
 #define EOF_NOTE_TFLAG_DONT_TRUNCATE 4194304	//This flag will indicate that the note was not targeted to be truncated due to the "GP import truncates short notes/chords" preferences, since the handling for tied notes requires this preference handling to be performed at the end of import
+#define EOF_NOTE_TFLAG_MINLENGTH       8388608	//This flag will indicate that a temporary ignored note added for the chordnote mechanism needs to RS2 export with a minimum length of 1ms
 
 
 ///Extended note flags

@@ -5714,7 +5714,7 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 			eof_song_highlight_non_grid_snapped_notes(eof_song, eof_selected_track);	//Re-apply the EOF_NOTE_TFLAG_HIGHLIGHT flag to notes as applicable
 		}
 		eof_notes_panel_wants_grid_snap_data = 1;
-		eof_notes_macro_number_non_grid_snapped_notes = eof_count_track_num_notes_with_tflag(EOF_NOTE_TFLAG_HIGHLIGHT);
+		eof_notes_macro_number_non_grid_snapped_notes = eof_count_track_num_notes_with_tflag(EOF_NOTE_TFLAG_HIGHLIGHT);	//Count the number of notes with the first temporary highlight flag, which is only applied to non grid-snapped notes
 		if(eof_notes_macro_number_non_grid_snapped_notes)
 		{
 			dest_buffer[0] = '\0';

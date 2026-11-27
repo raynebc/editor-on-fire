@@ -5129,7 +5129,7 @@ void eof_song_highlight_arpeggios(EOF_SONG *sp, unsigned long track)
 			{	//For each arpeggio section in the track
 				if((tp->note[ctr]->pos >= tp->arpeggio[ctr3].start_pos) && (tp->note[ctr]->pos <= tp->arpeggio[ctr3].end_pos) && (tp->note[ctr]->type == tp->arpeggio[ctr3].difficulty))
 				{	//If the note is within the arpeggio phrase
-					tp->note[ctr]->tflags |= EOF_NOTE_TFLAG_HIGHLIGHT;	//Highlight it with the temporary flag
+					tp->note[ctr]->tflags |= EOF_NOTE_TFLAG_HIGHLIGHT2;	//Highlight it with the temporary flag denoting this condition
 				}
 			}
 		}

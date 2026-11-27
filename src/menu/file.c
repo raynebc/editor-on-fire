@@ -6202,6 +6202,7 @@ int eof_gp_import_common(const char *fn)
 				if(gp_import_undo_made)
 				{	//If the project had been modified by the import process
 					eof_menu_edit_undo();		//Undo the modification
+					tp = eof_song->pro_guitar_track[eof_song->track[eof_selected_track]->tracknum];	//Re-acquire this since the allocated memory will have changed
 					gp_import_undo_made = 0;	//And track that no modifications remain from the import
 				}
 			}
@@ -6296,8 +6297,8 @@ int eof_gp_import_common(const char *fn)
 	(void) eof_menu_track_selected_track_number(eof_selected_track, 1);	//Re-select the active track to allow for a change in string count
 
 	//Remove fingering from single notes if the import preference to do so is enabled
-	if(eof_gp_import_discard_single_note_fingering)
-	{
+	if(gp_import_undo_made && eof_gp_import_discard_single_note_fingering)
+	{	//If a track was imported and this import preference is enabled
 		char restore_tech_view = 0;
 		char empty_array[8] = {0}, erased = 0;
 

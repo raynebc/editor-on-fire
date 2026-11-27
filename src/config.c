@@ -427,6 +427,7 @@ void eof_load_config(char * fn)
 	/* read highlight colors */
 	eof_color_highlight1_raw = get_config_hex("colors", "eof_color_highlight1", 0xFFFF00UL);	//The RGB equivalent of makecol(255, 255, 0), AKA yellow
 	eof_color_highlight2_raw = get_config_hex("colors", "eof_color_highlight2", 0x00FFFFUL);	//The RGB equivalent of makecol(0, 255, 255), AKA cyan
+	eof_color_highlight3_raw = get_config_hex("colors", "eof_color_highlight3", 0xD891EFUL);	//The RGB equivalent of makecol(216, 145, 239), AKA lilac
 
 	/* other colors */
 	eof_color_tab_notation_bg_raw = get_config_hex("colors", "eof_color_tab_notation_bg", 0x000000);			//The RGB equivalent of makecol(0, 0, 0) (black)
@@ -1336,6 +1337,7 @@ void eof_save_color_config(void)
 	/* write highlight colors (raw format to avoid color corruption on subsequent launches of EOF) */
 	set_config_hex("colors", "eof_color_highlight1", eof_color_highlight1_raw);
 	set_config_hex("colors", "eof_color_highlight2", eof_color_highlight2_raw);
+	set_config_hex("colors", "eof_color_highlight3", eof_color_highlight3_raw);
 
 	/* write other colors */
 	set_config_hex("colors", "eof_color_tab_notation_bg", eof_color_tab_notation_bg_raw);
@@ -1364,6 +1366,7 @@ void eof_remake_all_colors(void)
 	eof_color_heatmap_cold = eof_remake_color(eof_color_heatmap_cold_raw);
 	eof_color_highlight1 = eof_remake_color(eof_color_highlight1_raw);
 	eof_color_highlight2 = eof_remake_color(eof_color_highlight2_raw);
+	eof_color_highlight3 = eof_remake_color(eof_color_highlight3_raw);
 	eof_color_notes_panel_error_bg = eof_remake_color(eof_color_notes_panel_error_bg_raw);
 	eof_color_notes_panel_error_fg = eof_remake_color(eof_color_notes_panel_error_fg_raw);
 	eof_color_notes_panel_warning_bg = eof_remake_color(eof_color_notes_panel_warning_bg_raw);
@@ -1416,6 +1419,7 @@ int eof_load_default_theme(void)
 	/* highlight colors */
 	eof_color_highlight1_raw = 0xFFFF00UL;		//The RGB equivalent of makecol(255, 255, 0), AKA yellow
 	eof_color_highlight2_raw = 0x00FFFFUL;		//The RGB equivalent of makecol(0, 255, 255), AKA cyan
+	eof_color_highlight3_raw = 0xD891EFUL;		//The RGB equivalent of makecol(216, 145, 239), AKA lilac
 
 	/* other colors */
 	eof_color_tab_notation_bg_raw = 0x000000;	//The RGB equivalent of makecol(0, 0, 0) (black)
@@ -1462,6 +1466,7 @@ int eof_load_random_theme(void)
 	/* read highlight colors */
 	eof_color_highlight1_raw = eof_random_hex();
 	eof_color_highlight2_raw = eof_random_hex();
+	eof_color_highlight3_raw = eof_random_hex();
 
 	/* other colors */
 	eof_color_tab_notation_bg_raw = eof_random_hex();
@@ -1542,6 +1547,7 @@ void eof_load_theme(char *fn)
 	/* read highlight colors */
 	eof_get_config_hex_conditional("colors", "eof_color_highlight1", &eof_color_highlight1_raw);
 	eof_get_config_hex_conditional("colors", "eof_color_highlight2", &eof_color_highlight2_raw);
+	eof_get_config_hex_conditional("colors", "eof_color_highlight3", &eof_color_highlight3_raw);
 
 	/* other colors */
 	eof_get_config_hex_conditional("colors", "eof_color_tab_notation_bg", &eof_color_tab_notation_bg_raw);

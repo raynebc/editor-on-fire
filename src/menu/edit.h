@@ -17,7 +17,7 @@ extern DIALOG eof_menu_edit_select_by_note_length_dialog[];
 
 void eof_prepare_edit_menu(void);		//Enable/disable Edit menu items prior to drawing the menu
 
-int eof_menu_edit_undo(void);
+int eof_menu_edit_undo(void);	//Formally performs an undo state with eof_undo_apply() and performs a couple extra steps like setting the eof_redo_toggle state to allow redo to be performed.  Note that performing undo reloads the project, so pointers to items like notes or tracks are invalidated.
 int eof_menu_edit_redo(void);
 int eof_menu_edit_copy(void);
 int eof_menu_edit_cut(unsigned long anchor, int option);

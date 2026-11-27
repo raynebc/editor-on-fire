@@ -1428,7 +1428,7 @@ unsigned char eof_detect_difficulties(EOF_SONG * sp, unsigned long track)
 		eof_track_diff_populated_tech_note_status[tp->technote[i]->type] = 1;
 		if(track == eof_selected_track)
 		{	//If the active track is being processed
-			if((tp->technote[i]->flags & EOF_NOTE_FLAG_HIGHLIGHT) || ((tp->technote[i]->tflags & EOF_NOTE_TFLAG_HIGHLIGHT) && sp->tags->highlight_unsnapped_notes))
+			if((tp->technote[i]->flags & EOF_NOTE_FLAG_HIGHLIGHT) || ((tp->technote[i]->tflags & (EOF_NOTE_TFLAG_HIGHLIGHT | EOF_NOTE_TFLAG_HIGHLIGHT2)) && sp->tags->highlight_unsnapped_notes))
 			{	//If the tech note has highlighting
 				eof_track_diff_highlighted_tech_note_status[tp->technote[i]->type] = 1;
 			}
@@ -11375,9 +11375,10 @@ void eof_track_remove_highlighting(EOF_SONG *sp, unsigned long track, char funct
 				eof_set_note_flags(sp, track, ctr, flags);	//Clear the note's permanent hightlight flag
 			}
 			if((function == 1) || (function > 1))
-			{	//If the calling function signaled to remove the temporary highlight flag
+			{	//If the calling function signaled to remove the temporary highlight flags
 				flags = eof_get_note_tflags(sp, track, ctr);
 				flags &= ~EOF_NOTE_TFLAG_HIGHLIGHT;
+				flags &= ~EOF_NOTE_TFLAG_HIGHLIGHT2;
 				eof_set_note_tflags(sp, track, ctr, flags);	//Clear the note's temporary hightlight flag
 			}
 		}
@@ -12207,12 +12208,12 @@ int eof_note_is_not_grid_snapped(EOF_SONG *sp, unsigned long track, unsigned lon
 
 int eof_note_is_highlighted(EOF_SONG *sp, unsigned long track, unsigned long notenum)
 {
-	if((eof_get_note_flags(sp, track, notenum) & EOF_NOTE_FLAG_HIGHLIGHT) || ((eof_get_note_tflags(sp, track, notenum) & EOF_NOTE_TFLAG_HIGHLIGHT) && sp->tags->highlight_unsnapped_notes))
-	{	//If either the static or dynamic highlight flag of this note is set (the dynamic highlighting may be set by the notes panel, only reflect it's highlighted if the option to show this is enabled)
-		return 1;
-	}
+	if(eof_get_note_flags(sp, track, notenum) & EOF_NOTE_FLAG_HIGHLIGHT)
+		return 1;	//If the note is statically highlighted, return true
+	if((eof_get_note_tflags(sp, track, notenum) & (EOF_NOTE_TFLAG_HIGHLIGHT | EOF_NOTE_TFLAG_HIGHLIGHT2)) && (sp->tags->highlight_unsnapped_notes || sp->tags->highlight_arpeggios))
+		return 1;	//If the note is dynamically highlighted, and one of the dynamic highlighting options is enabled ("Highlight non grid snapped notes" or "Highlight notes in arpeggios"), return true
 
-	return 0;
+	return 0;	//False
 }
 
 int eof_note_is_not_highlighted(EOF_SONG *sp, unsigned long track, unsigned long notenum)

@@ -27,7 +27,7 @@ extern int eof_project_unsaved;
 void eof_undo_reset(void);	//Clears all undo states
 int eof_undo_add(int type);	//Adds another undo state, except some cases where the requested undo type is the same as the previous undo (ie. a note addition/deletion)
 int eof_remove_undo(void);	//Removes the latest undo state.  Returns nonzero if an undo state was removed
-int eof_undo_apply(void);	//Saves the redo state and applies the next available undo state
+int eof_undo_apply(void);	//Saves the redo state and applies the next available undo state.  Note that performing undo reloads the project, so pointers to items like notes or tracks are invalidated.
 void eof_redo_apply(void);	//Applies the redo state
 int eof_undo_load_state(const char * fn);	//Applies the specified undo/redo state, or returns 0 upon error (called by eof_undo_apply() and eof_redo_apply())
 void eof_destroy_undo(void);	//Frees the memory for all of the filenames in eof_undo_filename[]

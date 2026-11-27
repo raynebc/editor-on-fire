@@ -652,8 +652,10 @@ extern int eof_color_notes_panel_info_bg, eof_color_notes_panel_info_fg;
 
 extern int eof_color_highlight1_raw;
 extern int eof_color_highlight2_raw;
+extern int eof_color_highlight3_raw;
 extern int eof_color_highlight1;
 extern int eof_color_highlight2;
+extern int eof_color_highlight3;
 
 extern int eof_color_tab_notation_bg, eof_color_tab_notation_bg_raw;
 extern int eof_color_tab_notation_fg, eof_color_tab_notation_fg_raw;

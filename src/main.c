@@ -553,8 +553,10 @@ int eof_color_notes_panel_info_bg, eof_color_notes_panel_info_fg;
 /* highlight color settings */
 int eof_color_highlight1_raw;	//The raw hex formatted RRGGBB colors that need to be converted
 int eof_color_highlight2_raw;
-int eof_color_highlight1;		//The color used for static highlighting
-int eof_color_highlight2;		//The color used for dynamic highlighting
+int eof_color_highlight3_raw;
+int eof_color_highlight1;		//The color used for static highlighting (notes with flag EOF_NOTE_FLAG_HIGHLIGHT)
+int eof_color_highlight2;		//The color used for dynamic highlighting of non grid snapped notes (notes with temporary flag EOF_NOTE_TFLAG_HIGHLIGHT)
+int eof_color_highlight3;		//The color used for dynamic highlighting of notes in arpeggios (notes with temporary flag EOF_NOTE_TFLAG_HIGHLIGHT2)
 
 /* other colors*/
 int eof_color_tab_notation_bg, eof_color_tab_notation_bg_raw;

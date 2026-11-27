@@ -6862,12 +6862,13 @@ void eof_render_editor_window_common(EOF_WINDOW *window)
 		if(markerpos <= window->screen->w)
 		{	//If the marker starts at or left of the right edge of the screen (is visible)
 			if(!color)
-			{	//If the note is outside of the active track difficulty, red highlight will take priority over static or dynamic highlighting
-				color = eof_color_highlight1;
-				if(!(eof_get_note_flags(eof_song, eof_selected_track, i) & EOF_NOTE_FLAG_HIGHLIGHT))
-				{	//If this note does not have static highlighting
-					color = eof_color_highlight2;	//Used the defined dynamic highlighting color (cyan by default)
-				}
+			{	//If the note highlighting wasn't determined to be red (flat DD view of a note in another track difficulty)
+				if(eof_get_note_flags(eof_song, eof_selected_track, i) & EOF_NOTE_FLAG_HIGHLIGHT)
+					color = eof_color_highlight1;	//Manually highlighted notes use this highlighting color even if they are also dynamically highlighted
+				else if(eof_get_note_tflags(eof_song, eof_selected_track, i) & EOF_NOTE_TFLAG_HIGHLIGHT)
+					color = eof_color_highlight2;	//Non grid-snapped notes use this highlighting color
+				else
+					color = eof_color_highlight3;	//Notes in arpeggios use this highlighting color
 			}
 			rectfill(window->screen, markerpos, EOF_EDITOR_RENDER_OFFSET + 25, markerpos + markerlength, EOF_EDITOR_RENDER_OFFSET + eof_screen_layout.fretboard_h - 1, color);
 		}
