@@ -6596,9 +6596,6 @@ int eof_apply_arrangement_string(EOF_SONG *sp, unsigned long track)
 	else if(strcasestr_normal(str, "alternate"))
 		flags = EOF_TRACK_FLAG_RS_ALT_ARR;
 
-	if(strcasestr_normal(str, "picked") && (arr == 4))
-		flags |= EOF_TRACK_FLAG_RS_PICKED_BASS;	//Picked bass is only a valid sub type if it is a bass arrangement
-
 	tracknum = sp->track[track]->tracknum;
 	tp = sp->pro_guitar_track[tracknum];
 	tp->arrangement = arr;
@@ -6642,9 +6639,6 @@ int eof_build_arrangement_string(EOF_SONG *sp, unsigned long track)
 		type2 = 1;
 	else if(sp->track[track]->flags & EOF_TRACK_FLAG_RS_ALT_ARR)
 		type2 = 2;
-
-	if((sp->track[track]->flags & EOF_TRACK_FLAG_RS_PICKED_BASS) && (type1 == 4))
-		type3 = 1;	//Picked bass is only a valid sub type if it is a bass arrangement
 
 	snprintf(str, EOF_ARR_CONFIG_STR_SIZE, "%s%s%s%s%s", type1str[type1], (type1 && type2 ? "," : ""), type2str[type2], ((type1 || type2) && type3 ? "," : ""), type3str[type3]);
 	return 1;

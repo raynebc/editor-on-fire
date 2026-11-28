@@ -351,7 +351,7 @@ void eof_prepare_beat_menu(void)
 	{	//If a song is loaded
 		if(eof_rocksmith_focus)
 		{	//If non Rocksmith related menu items are to be hidden
-			eof_beat_events_menu[5].child = eof_rs_focus_menu_beat_events_copy_menu;		//Replace  Beat>Events>Copy from with just the pro guitar tracks
+			eof_beat_events_menu[5].child = eof_rs_focus_menu_beat_events_copy_menu;		//Replace Beat>Events>Copy from with just the pro guitar tracks
 			eof_beat_menu[19].flags = D_DISABLED | D_HIDDEN;							//Hide "Beat>Place section"
 		}
 		else

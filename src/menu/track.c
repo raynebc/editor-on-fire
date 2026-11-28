@@ -232,10 +232,10 @@ void eof_prepare_track_menu(void)
 				eof_track_menu[6].flags = D_DISABLED | D_HIDDEN;	//Hide "Track>Set difficulty>"
 
 				eof_track_rocksmith_popup_menu[2].child = eof_rs_focus_menu_track_rocksmith_popup_copy_menu;			//Replace Track>Rocksmith>Popup messages>Copy from with just the pro guitar tracks
-				eof_track_rocksmith_tone_change_menu[3].child = eof_rs_focus_menu_track_rocksmith_tone_change_copy_menu;	//Replace  Track>Rocksmith>Tone change>Copy from with just the pro guitar tracks
-				eof_track_rocksmith_fret_hand_menu[5].child = eof_rs_focus_track_proguitar_fret_hand_copy_menu;				//Replace  Track>Rocksmith>Fret hand positions>Copy from with just the pro guitar tracks
-				eof_track_menu[10].child = eof_rs_focus_menu_thin_diff_menu;											//Replace  Track>Thin diff to match with just the pro guitar tracks
-				eof_track_clone_menu[0].child = eof_rs_focus_menu_track_clone_from_menu;								//Replace  Track>Clone>From track with just the pro guitar tracks
+				eof_track_rocksmith_tone_change_menu[3].child = eof_rs_focus_menu_track_rocksmith_tone_change_copy_menu;	//Replace Track>Rocksmith>Tone change>Copy from with just the pro guitar tracks
+				eof_track_rocksmith_fret_hand_menu[5].child = eof_rs_focus_track_proguitar_fret_hand_copy_menu;				//Replace Track>Rocksmith>Fret hand positions>Copy from with just the pro guitar tracks
+				eof_track_menu[10].child = eof_rs_focus_menu_thin_diff_menu;											//Replace Track>Thin diff to match with just the pro guitar tracks
+				eof_track_clone_menu[0].child = eof_rs_focus_menu_track_clone_from_menu;								//Replace Track>Clone>From track with just the pro guitar tracks
 			}
 			else
 			{

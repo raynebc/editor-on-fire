@@ -1277,7 +1277,7 @@ if(KEY_EITHER_ALT && (eof_key_code == KEY_V))
 
 	/* previous chord name match (CTRL+SHIFT+W)  */
 	/* add catalog entry (SHIFT+W) */
-	/* mark star power (CTRL+W) */
+	/* mark star power (CTRL+W, unless Rocksmith focus preference is in effect due to this menu function being hidden) */
 	/* previous catalog entry (W) */
 	if(eof_key_char == 'w')
 	{
@@ -1295,7 +1295,8 @@ if(KEY_EITHER_ALT && (eof_key_code == KEY_V))
 		}
 		else if(!KEY_EITHER_SHIFT && KEY_EITHER_CTRL)
 		{	//SHIFT is not held but CTRL is
-			(void) eof_menu_star_power_mark();
+			if(!eof_rocksmith_focus)
+				(void) eof_menu_star_power_mark();	//If Rocksmith focus is not in effect, this menu function is not hidden, so allow the keyboard shortcut to be used
 			eof_use_key();
 		}
 		else if(!KEY_EITHER_SHIFT && !KEY_EITHER_CTRL)

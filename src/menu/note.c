@@ -1954,9 +1954,9 @@ void eof_prepare_note_menu(void)
 			eof_note_menu[7].flags = D_DISABLED | D_HIDDEN;	//Hide "Note>Star power>"
 			eof_note_menu[12].flags = D_DISABLED | D_HIDDEN;	//Hide "Note>Trill>"
 
-			eof_tremolo_menu[4].child = eof_rs_focus_menu_tremolo_copy_menu;		//Replace  Note>Tremolo>Copy from with just the pro guitar tracks
-			eof_arpeggio_menu[4].child = eof_rs_focus_menu_arpeggio_copy_menu;		//Replace  Note>Pro guitar>Arpeggio>Copy from with just the pro guitar tracks
-			eof_handshape_menu[4].child = eof_rs_focus_menu_handshape_copy_menu;	//Replace  Note>Rocksmith>Handshape>Copy from with just the pro guitar tracks
+			eof_tremolo_menu[4].child = eof_rs_focus_menu_tremolo_copy_menu;		//Replace Note>Tremolo>Copy from with just the pro guitar tracks
+			eof_arpeggio_menu[4].child = eof_rs_focus_menu_arpeggio_copy_menu;		//Replace Note>Pro guitar>Arpeggio>Copy from with just the pro guitar tracks
+			eof_handshape_menu[4].child = eof_rs_focus_menu_handshape_copy_menu;	//Replace Note>Rocksmith>Handshape>Copy from with just the pro guitar tracks
 		}
 		else
 		{

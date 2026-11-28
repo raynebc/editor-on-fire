@@ -264,6 +264,7 @@ DIALOG eof_preferences_dialog[] =
 	{ d_agup_check_proc, 248, 415, 234, 16,  2,   23,  0,    0,      1,   0,   "Convert measure note dist. to beat",NULL, NULL },
 	{ d_agup_check_proc, 248, 431, 210, 16,  2,   23,  0,    0,      1,   0,   "Auto enable/recreate waveform",NULL, NULL },
 	{ d_agup_check_proc, 248, 447, 125, 16,  2,   23,  0,    0,      1,   0,   "Rocksmith focus",NULL, NULL },
+	{ d_agup_check_proc, 248, 463, 200, 16,  2,   23,  0,    0,      1,   0,   "Always preview 2 lyric lines",NULL, NULL },
 	{ NULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL }
 };
 
@@ -1608,7 +1609,7 @@ int eof_menu_file_default_ini_settings(void)
 
 int eof_menu_file_preferences(void)
 {
-	int retval, original_input_mode, original_eof_disable_info_panel = eof_disable_info_panel, original_eof_prefer_midi_friendly_grid_snapping = eof_prefer_midi_friendly_grid_snapping;
+	int retval, original_input_mode, original_eof_disable_info_panel = eof_disable_info_panel, original_eof_prefer_midi_friendly_grid_snapping = eof_prefer_midi_friendly_grid_snapping, original_eof_rocksmith_focus = eof_rocksmith_focus;
 	unsigned original_eof_min_note_distance = eof_min_note_distance, original_eof_chord_density_threshold = eof_chord_density_threshold;
 
 	eof_log("Preferences logic starting", 2);
@@ -1697,6 +1698,7 @@ int eof_menu_file_preferences(void)
 	eof_preferences_dialog[57].flags = eof_convert_measure_note_gap ? D_SELECTED : 0;		//Convert measure note dist. to beat
 	eof_preferences_dialog[58].flags = eof_auto_show_waveform ? D_SELECTED : 0;				//Auto enable/recreate waveform
 	eof_preferences_dialog[59].flags = eof_rocksmith_focus ? D_SELECTED : 0;					//Rocksmith focus
+	eof_preferences_dialog[60].flags = eof_render_2_lyric_preview_lines ? D_SELECTED : 0;		//Always preview 2 lyric lines
 
 	eof_log("\tLaunching preferences dialog", 2);
 
@@ -1824,6 +1826,7 @@ int eof_menu_file_preferences(void)
 			eof_convert_measure_note_gap = (eof_preferences_dialog[57].flags == D_SELECTED ? 1 : 0);
 			eof_auto_show_waveform = (eof_preferences_dialog[58].flags == D_SELECTED ? 1 : 0);
 			eof_rocksmith_focus = (eof_preferences_dialog[59].flags == D_SELECTED ? 1 : 0);
+			eof_render_2_lyric_preview_lines = (eof_preferences_dialog[60].flags == D_SELECTED ? 1 : 0);
 			if(eof_use_fof_difficulty_naming)
 			{
 				eof_note_type_name = eof_note_type_name_fof;
@@ -1887,6 +1890,7 @@ int eof_menu_file_preferences(void)
 			eof_preferences_dialog[57].flags = D_SELECTED;			//Convert measure note dist. to beat
 			eof_preferences_dialog[58].flags = 0;					//Auto enable/recreate waveform
 			eof_preferences_dialog[59].flags = 0;					//Rocksmith focus
+			eof_preferences_dialog[60].flags = 0;					//Always preview 2 lyric lines
 		}//If the user clicked "Default
 	}while(retval == 2);	//Keep re-running the dialog until the user closes it with anything besides "Default"
 
@@ -1911,6 +1915,10 @@ int eof_menu_file_preferences(void)
 		if(((original_eof_prefer_midi_friendly_grid_snapping != eof_prefer_midi_friendly_grid_snapping) && eof_song->tags->highlight_unsnapped_notes) || eof_notes_panel_wants_grid_snap_data)
 		{	//If the "Prefer MIDI friendly grid snaps" preference changed, and unsnapped notes are to be highlighted, or the notes panel wants to use the grid snap statuses
 			eof_song_reapply_all_dynamic_highlighting();
+		}
+		if((original_eof_rocksmith_focus != eof_rocksmith_focus) && eof_rocksmith_focus)
+		{	//If the Rocksmith focus preference was just enabled
+			(void) eof_menu_file_notes_panel_rocksmith();	//Display the Rocksmith panel if it wasn't already showing
 		}
 	}
 	(void) eof_increase_display_width_to_panel_count(1);	//Prompt to resize the program window if necessary, disable notes panel if resulting width is insufficient

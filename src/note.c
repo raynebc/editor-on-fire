@@ -440,7 +440,7 @@ int eof_note_draw(unsigned long track, unsigned long notenum, int p, EOF_WINDOW 
 		notetype = eof_note_type;	//The pen note should reflect the active difficulty, ie. so the pen note can show an expert+ bass drum note's red center dot
 		if(eof_hover_note >= 0)
 		{
-			noteflags = eof_get_note_flags(eof_song, eof_selected_track, eof_hover_note);	//The pen note should reflect the hover note's flags, ie. so the pen note can show an expert+ bass drum note's red center dot
+			noteflags = eof_get_note_flags(eof_song, effective_track, eof_hover_note);	//The pen note should reflect the hover note's flags, ie. so the pen note can show an expert+ bass drum note's red center dot
 		}
 	}
 
@@ -481,10 +481,14 @@ int eof_note_draw(unsigned long track, unsigned long notenum, int p, EOF_WINDOW 
 		if(eof_fingering_view)
 			tcol = eof_color_red;	//Unless fingering view is in effect, in which case render text in red to contrast better over the blue background color
 	}
+	if((noteflags & EOF_PRO_GUITAR_NOTE_FLAG_TAP) && eof_track_is_pro_guitar_track(eof_song, track))
+	{	//If this is a pro guitar note with tap status
+		noteflags &= ~EOF_NOTE_FLAG_F_HOPO;	//Filter out the legacy HOPO flag to prevent it from drawing small like HOPO notes
+	}
 
 	if(track != 0)
 	{	//If rendering an existing note
-		numlanes = eof_count_track_lanes(eof_song, eof_selected_track);	//Count the number of lanes in the active track
+		numlanes = eof_count_track_lanes(eof_song, effective_track);	//Count the number of lanes in the active track
 		numlanes2 = eof_count_track_lanes(eof_song, effective_track);	//Count the number of lanes in the specified note's track
 		if(numlanes > numlanes2)
 		{	//Special case (ie. viewing an open bass guitar catalog entry when any other legacy track is active)
@@ -493,7 +497,7 @@ int eof_note_draw(unsigned long track, unsigned long notenum, int p, EOF_WINDOW 
 	}
 	else
 	{	//If rendering the pen note
-		numlanes = eof_count_track_lanes(eof_song, eof_selected_track);	//Count the number of lanes in the active track
+		numlanes = eof_count_track_lanes(eof_song, effective_track);	//Count the number of lanes in the active track
 	}
 	if(noteflags & EOF_NOTE_FLAG_F_HOPO)				//If this note is forced as HOPO on
 	{
@@ -953,7 +957,7 @@ int eof_note_draw(unsigned long track, unsigned long notenum, int p, EOF_WINDOW 
 			rect(window->screen, x, y - eof_screen_layout.note_tail_size, x + length, y + eof_screen_layout.note_tail_size, eof_color_gray);
 
 			//Determine if the hovered note is marked as a yellow, blue or green cymbal
-			iscymbal = eof_note_is_cymbal(eof_song, eof_selected_track, eof_hover_note);
+			iscymbal = eof_note_is_cymbal(eof_song, effective_track, eof_hover_note);
 			if(!iscymbal)
 			{	//If this note is not a cymbal, draw a non filled circle over the note
 				circle(window->screen, x, y, radius, eof_color_gray);

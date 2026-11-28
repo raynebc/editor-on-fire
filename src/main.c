@@ -220,6 +220,7 @@ int         eof_last_new_event_track_specific_status = 0;	//Tracks the last sele
 int         eof_convert_measure_note_gap = 1;	//If nonzero, and a 1/# measure note gap is in use, where the denominator is a multiple of 4, eof_get_effective_minimum_note_distance() will divide that denominator by 4 to treat it as a 1/# beat note gap to get results that match the logic for the built in grid snap values like 1/32
 int         eof_auto_show_waveform = 0;		//If nonzero, automatically enables the waveform graph whenever a project is loaded and recreates the waveform if it's enabled at the time an OGG file is loaded/changed
 int         eof_rocksmith_focus = 0;			//If nonzero, EOF will hide some non-Rocksmith related menu items, change some note panel macro behavior
+char      eof_render_2_lyric_preview_lines = 0;	//If nonzero, the lyric line preview will show two lines even if the seek position is not within a line
 int         eof_auto_complete_fingering = 1;	//If nonzero, offer to apply specified chord fingering to matching notes in the track
 int         eof_dont_auto_name_double_stops = 0;	//If nonzero, the chord detection logic will not name chords that have only two pitches (unique or otherwise)
 int         eof_section_auto_adjust = 1;		//If nonzero, section and FHP positions are updated when all their contained notes are simultaneously moved
@@ -3474,23 +3475,26 @@ void eof_render_lyric_preview(BITMAP * bp)
 	if(eof_note_type_v == 3)
 		line_set = 2;		//In Rock Band, HARM3 does not define its own lyric lines and uses those from HARM2 instead
 
-//Find lyric line in effect at the seek position
+//Find lyric line in effect at the seek position (or allow for it to start after the seek position if eof_render_2_lyric_preview_lines preference is enabled)
 	vp = eof_song->vocal_track[0];
 	for(x = 0; x < vp->lines; x++)
 	{	//For each lyric line
 		if(vp->line[x].start_pos > EOF_SEEK_POS)
-			break;		//If this lyric line and all remaining lyric lines begin after the seek position, stop looking for the line in effect at the seek position
+		{	//If this lyric line and all remaining lyric lines begin after the seek position
+			if(!eof_render_2_lyric_preview_lines)
+				break;	//If the preference to allow previewing a line after the seek position isn't enabled, stop looking for the line in effect at the seek position
+		}
 		if(vp->line[x].difficulty != line_set)
 			continue;	//If this lyric line isn't in the applicable vocal set, skip it
 		if(vp->line[x].end_pos >= EOF_SEEK_POS)
-		{	//If the seek position is within this lyric line
+		{	//If the seek position is at/before this lyric line
 			previews[0] = &vp->line[x];	//This is the first preview line
 			x++;		//The for loop looking for the second lyric preview line will begin looking AFTER this line
 			break;
 		}
 	}
 
-//Find first lyric line starting AFTER the seek position
+//Find first lyric line starting AFTER the one chosen in the above loop
 	for(; x < vp->lines; x++)
 	{	//For each of the remaining lyric lines that weren't checked in the above loop
 		if(vp->line[x].difficulty == line_set)
