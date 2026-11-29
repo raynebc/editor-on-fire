@@ -47,15 +47,22 @@ static const char * get_menu_text(const char * in, char * out)
 		{
 			if(in[i] == '\t')
 			{
-				break;
+				out[c] = ' ';
+				c++;
+				out[c] = '-';
+				c++;
+				out[c] = '-';
+				c++;
+				out[c] = ' ';
+				c++;
 			}
 			else if(in[i] != '&')
 			{
 				out[c] = in[i];
 				c++;
-				out[c] = 0;
 			}
 		}
+		out[c] = 0;
 	#endif
 	return out;
 }
@@ -92,6 +99,7 @@ static bool add_menu(MENU * mp, MENU * parent, int parent_pos)
 {
 	int flags;
 	int this_menu = current_menu;
+	char menu_text[256];
 
 	if(current_menu >= EOF_MAX_NATIVE_MENUS)
 	{
@@ -132,7 +140,7 @@ static bool add_menu(MENU * mp, MENU * parent, int parent_pos)
 			{
 				flags |= ALLEGRO_MENU_ITEM_CHECKBOX;
 			}
-			al_append_menu_item(native_menu[this_menu], (mp->text && strlen(mp->text)) ? mp->text : "blank", current_id, flags, NULL, NULL);
+			al_append_menu_item(native_menu[this_menu], get_menu_text(mp->text, menu_text), current_id, flags, NULL, NULL);
 			index_a4_menu_item(current_id, mp);
 			native_menu_items[this_menu]++;
 			current_id++;
@@ -157,7 +165,7 @@ static bool add_menu(MENU * mp, MENU * parent, int parent_pos)
 		}
 		if(parent->text)
 		{
-			al_append_menu_item(native_menu[parent_pos], parent->text, current_id, flags, NULL, native_menu[this_menu]);
+			al_append_menu_item(native_menu[parent_pos], get_menu_text(parent->text, menu_text), current_id, flags, NULL, native_menu[this_menu]);
 			index_a4_menu_item(current_id, parent);
 			native_menu_items[parent_pos]++;
 			current_id++;
