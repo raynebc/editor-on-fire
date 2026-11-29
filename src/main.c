@@ -3215,6 +3215,7 @@ void eof_render_info_window(void)
 
 	if(!eof_info_panel)
 	{	//If the info panel isn't properly initialized
+		eof_log("!Information panel is not initialized, disabling.", 1);
 		eof_disable_info_panel = 1;		//Properly disable the panel
 		return;
 	}
@@ -5514,6 +5515,14 @@ int eof_initialize(int argc, char * argv[])
 		eof_enable_notes_panel = 0;	//Toggle this because the function call below will toggle it back to on
 		(void) eof_display_notes_panel();
 	}
+
+	//Display the waveform graph automatically if enabled by preference
+	if(eof_auto_show_waveform && eof_song_loaded)
+	{	//If the user preference is enabled and a project was loaded
+		eof_log("\tAuto-creating waveform", 1);
+		(void) eof_menu_song_waveform();	//Toggle the waveform graph on
+	}
+
 	#ifdef ALLEGRO_LEGACY
 		eof_set_up_native_menus(eof_main_menu);
 	#endif
@@ -5799,12 +5808,6 @@ void eof_init_after_load(char initaftersavestate)
 	///Lyric line fixes
 	eof_sort_and_merge_overlapping_sections(eof_song->vocal_track[0]->line, &eof_song->vocal_track[0]->lines);	//Sort and remove overlapping lyric lines
 	eof_check_and_log_lyric_line_errors(eof_song, 0);
-
-	if(!initaftersavestate && eof_auto_show_waveform)
-	{	//If the user preference was to automatically enable the waveform graph upon loading/creating a project
-		eof_log("\tAuto-creating waveform", 1);
-		(void) eof_menu_song_waveform();	//Toggle the waveform graph on
-	}
 
 	eof_log("\tInitialization after load complete", 1);
 }

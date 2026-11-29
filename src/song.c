@@ -744,7 +744,7 @@ void eof_legacy_track_fixup_notes(EOF_SONG *sp, unsigned long track, int sel)
 				}
 				else
 				{	//Otherwise ensure one doesn't overlap the other improperly
-					long maxlength = eof_get_note_max_length(sp, track, i - 1, 1);	//Determine the maximum length for this note, taking its crazy status into account
+					long maxlength = eof_get_note_max_length(sp, track, i - 1, 1, 0);	//Determine the maximum length for this note, taking its crazy status into account
 					if((maxlength > 0) && (eof_get_note_length(sp, track, i - 1) > maxlength))
 					{	//If the note is longer than its maximum length (provided that maxlength was calculated with a valid value)
 						eof_set_note_length(sp, track, i - 1, maxlength);	//Truncate it to its valid maximum length
@@ -6948,7 +6948,7 @@ void eof_pro_guitar_track_fixup_notes(EOF_SONG *sp, unsigned long track, int sel
 	char allmuted;	//Used to track whether all used strings are string muted
 	EOF_PRO_GUITAR_TRACK * tp;
 	EOF_RS_TECHNIQUES ptr = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-	char has_link_next;	//Is set to nonzero if any strings used in the note have sustain status applied
+	char has_link_next;	//Is set to nonzero if any strings used in the note have linknext status applied (directly or via tech note)
 	EOF_PHRASE_SECTION *pp, *ppp;
 	EOF_PRO_GUITAR_NOTE *np;
 	int notes_added = 0;	//Set to nonzero if a disjointed chord is broken up into multiple notes, which would necessitate a note sort
@@ -7236,7 +7236,7 @@ void eof_pro_guitar_track_fixup_notes(EOF_SONG *sp, unsigned long track, int sel
 							{	//If this note and the next note have no strings in common
 								tp->note[i-1]->flags |= EOF_NOTE_FLAG_CRAZY;	//This note will overlap at least one note, apply crazy status
 							}
-							maxlength = eof_get_note_max_length(sp, track, i - 1, 0);	//Determine the maximum length for this note, taking its crazy status into account and disregarding the minimum distance between notes
+							maxlength = eof_get_note_max_length(sp, track, i - 1, 0, 1);	//Determine the maximum length for this note, taking its crazy status into account and disregarding the minimum distance between notes forcing it to recognize the note has linknext status
 							if(tp->note[i - 1]->length + maxlength > sp->beat[sp->beats - 1]->pos)
 							{	//If there was no note using any of the same lanes and would truncate the note
 								maxlength = sp->beat[sp->beats - 1]->pos - tp->note[i - 1]->pos;	//Cap it at the last beat's position
@@ -7245,7 +7245,7 @@ void eof_pro_guitar_track_fixup_notes(EOF_SONG *sp, unsigned long track, int sel
 						}
 						else
 						{	//Otherwise enforce the minimum distance between the two notes
-							maxlength = eof_get_note_max_length(sp, track, i - 1, 1);	//Determine the maximum length for this note, taking its crazy status into account
+							maxlength = eof_get_note_max_length(sp, track, i - 1, 1, 0);	//Determine the maximum length for this note, taking its crazy status into account
 							if(maxlength && (eof_get_note_length(sp, track, i - 1) > maxlength))
 							{	//If the note is longer than its maximum length
 								eof_set_note_length(sp, track, i - 1, maxlength);	//Truncate it to its valid maximum length
@@ -10564,7 +10564,7 @@ void eof_truncate_chart(EOF_SONG *sp)
 // 	eof_log("eof_truncate_chart() exiting", 1);
 }
 
-long eof_get_note_max_length(EOF_SONG *sp, unsigned long track, unsigned long note, char enforcegap)
+long eof_get_note_max_length(EOF_SONG *sp, unsigned long track, unsigned long note, char enforcegap, char forcelinknext)
 {
 	long next = note;
 	unsigned long thisflags, thispos = 0, nextpos = 0;
@@ -10580,8 +10580,8 @@ long eof_get_note_max_length(EOF_SONG *sp, unsigned long track, unsigned long no
 
 	thisflags = eof_get_note_flags(sp, track, note);	//Get the note's flags so it can be checked for "crazy" status
 	thisnote = eof_get_note_note(sp, track, note);		//Also get its note bitflag
-	if((eof_track_is_pro_guitar_track(sp, track)) && (thisflags & EOF_PRO_GUITAR_NOTE_FLAG_LINKNEXT))
-	{	//If this is a pro guitar note and it has linknext status
+	if((eof_track_is_pro_guitar_track(sp, track)) && ((thisflags & EOF_PRO_GUITAR_NOTE_FLAG_LINKNEXT) || forcelinknext))
+	{	//If this is a pro guitar note and it has linknext status, or was told by the calling function that it has linknext status
 		effective_min_note_distance = 0;	//The note is allowed to extend all the way up to the next note
 	}
 	if(eof_track_is_beatable_mode(sp, track))

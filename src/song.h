@@ -885,13 +885,14 @@ void eof_adjust_note_length(EOF_SONG * sp, unsigned long track, unsigned long am
 	//If amount is 0, then the notes are adjusted by the current grid snap value
 	//If halve is nonzero, and amount is 0, notes are adjusted by HALF of the current grid snap value
 	//An undo state is only created if at least one note's length is altered
-long eof_get_note_max_length(EOF_SONG *sp, unsigned long track, unsigned long note, char enforcegap);
+long eof_get_note_max_length(EOF_SONG *sp, unsigned long track, unsigned long note, char enforcegap, char forcelinknext);
 	//Determines the maximum valid length for the specified note by comparing its position to the next note that marks the threshold,
 	//minus the configured minimum distance between notes (if enforcegap is nonzero).  If the specified note is a crazy note, the threshold
 	//is based on the position of the next note in the same track difficulty that uses any gems on the same lane, otherwise it's based on
 	//that of the next note in the track difficulty.
 	///Assumes that notes are sorted
 	//enforcegap should be given as nonzero unless the note has linknext status, which forces a mandatory distance between notes to be ignored
+	//forcelinknext should be given as nonzero if the calling function determined the pro guitar note has linknext status through tech notes, since this function doesn't check tech notes
 	//0 is returned on error, LONG_MAX is returned if there is no note that follows (indicating the note's length is only limited by its variable capacity)
 unsigned long eof_get_effective_minimum_note_distance(EOF_SONG *sp, unsigned long track, unsigned long notenum);
 	//Examines the specified note and determines the effective minimum note distance between this note and the next,

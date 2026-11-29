@@ -555,6 +555,29 @@ unsigned long eof_prev_grid_snap(unsigned long pos)
 	return temp.previous_snap;
 }
 
+double eof_effective_grid_snap_length(unsigned long pos)
+{
+	EOF_SNAP_DATA temp = {0, 0.0, 0, 0.0, 0, 0, 0, 0.0, {0.0}, {0.0}, 0, 0, 0, 0};
+	unsigned long beat;
+
+	if(!eof_song || (eof_snap_mode == EOF_SNAP_OFF))
+		return 0;
+
+	if(pos == 0)
+		return 0;	//There's no timestamp earlier than 0ms
+
+	beat = eof_get_beat(eof_song, pos);	//Find which beat the specified position is in
+	if(!eof_beat_num_valid(eof_song, beat))	//If the seek position is outside the chart
+		return 0;
+
+	if(pos >= eof_song->beat[eof_song->beats - 1]->pos)	//If the specified position is after the last beat marker
+		return 0;
+
+	eof_snap_logic(&temp, pos);				//Find the previous grid snap position that occurs before the specified position
+
+	return temp.snap_length;
+}
+
 unsigned long eof_next_grid_snap(unsigned long pos)
 {
 	EOF_SNAP_DATA temp = {0, 0.0, 0, 0.0, 0, 0, 0, 0.0, {0.0}, {0.0}, 0, 0, 0, 0};
@@ -746,6 +769,9 @@ unsigned long eof_get_position_minus_one_grid_snap_length(unsigned long pos, int
 	int eof_snap_interval_bak;
 	unsigned long prevpos;
 
+	if(pos < 1)
+		return ULONG_MAX;	//Can't determine length of grid snap before 0ms
+
 	//Back up current grid snap settings
 	eof_snap_mode_bak = eof_snap_mode;
 	eof_custom_snap_measure_bak = eof_custom_snap_measure;
@@ -756,17 +782,28 @@ unsigned long eof_get_position_minus_one_grid_snap_length(unsigned long pos, int
 	eof_custom_snap_measure = per_measure;	//Selects either per-beat or per-measure grid snap
 	eof_snap_interval = intervals;	//The number of intervals per beat/measure
 
-	prevpos = eof_prev_grid_snap(pos);
+	prevpos = eof_prev_grid_snap(pos);	//Find the grid snap position immediately before pos
+	if(!prevpos)
+	{	//If the position one note gap before the specified position is not valid
+		prevpos = ULONG_MAX;	//Position not found
+	}
 
+///Experimental logic
+/*
+	unsigned long snap_length_int;
+	double snap_length;
+
+	snap_length = eof_effective_grid_snap_length(pos - 1);
+	snap_length_int = snap_length + 0.5;	//Round grid snap length to nearest ms
+	if(pos < snap_length_int)
+		prevpos = 0;
+	else
+		prevpos = pos - snap_length_int;
+*/
 	//Restore original grid snap settings
 	eof_snap_mode = eof_snap_mode_bak;
 	eof_custom_snap_measure = eof_custom_snap_measure_bak;
 	eof_snap_interval = eof_snap_interval_bak;
-
-	if(!prevpos)
-	{	//If the position one note gap before the specified position is not valid
-		return ULONG_MAX;	//Position not found
-	}
 
 	return prevpos;
 }

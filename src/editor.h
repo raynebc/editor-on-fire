@@ -70,6 +70,8 @@ int eof_find_grid_snap(unsigned long pos, int dir, unsigned long *result);
 unsigned long eof_prev_grid_snap(unsigned long pos);
 	//Returns the timestamp of the previous grid snap position, or 0 on error
 	//Uses eof_snap_logic() on the position one millisecond earlier than the specified position to allow for finding a grid snap in a previous beat/measure
+double eof_effective_grid_snap_length(unsigned long pos);
+	//Returns the length of one grid snap at the specified position, or 0 on error
 unsigned long eof_next_grid_snap(unsigned long pos);
 	//Returns the timestamp of the next grid snap position, or 0 on error
 int eof_is_grid_snap_position(unsigned long pos);
