@@ -3,8 +3,8 @@
 
 #include <allegro.h>
 
-#define EOF_MAX_NATIVE_MENUS 256
-#define EOF_MAX_MENU_ITEMS  1024
+#define EOF_MAX_NATIVE_MENUS 2048
+#define EOF_MAX_MENU_ITEMS   1024
 
 bool eof_set_up_native_menus(MENU * mp);
 void eof_update_native_menus(void);
