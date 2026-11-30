@@ -6518,7 +6518,7 @@ void eof_track_fixup_notes(EOF_SONG *sp, unsigned long track, int sel)
 
 	if(sp->tags->highlight_unsnapped_notes || sp->tags->highlight_arpeggios || eof_notes_panel_wants_grid_snap_data)
 	{	//If the user has enabled the dynamic highlighting of non grid snapped notes or notes in arpeggios, or the notes panel wants such information maintained
-		eof_track_remove_highlighting(sp, track, 1);	//Remove existing temporary highlighting from the track
+		eof_track_remove_highlighting(sp, track, 6);	//Remove all existing temporary highlighting from the track
 		if(sp->tags->highlight_unsnapped_notes || eof_notes_panel_wants_grid_snap_data)
 			eof_song_highlight_non_grid_snapped_notes(sp, track);	//Re-create the non grid snapped highlighting as appropriate
 		if(sp->tags->highlight_arpeggios)
@@ -11346,7 +11346,7 @@ void eof_hightlight_all_notes_above_fret_number(EOF_SONG *sp, unsigned long trac
 	}
 }
 
-void eof_track_remove_highlighting(EOF_SONG *sp, unsigned long track, char function)
+void eof_track_remove_highlighting(EOF_SONG *sp, unsigned long track, unsigned char function)
 {
 	unsigned long ctr, ctr2, flags, loopcount = 1;
 
@@ -11368,18 +11368,25 @@ void eof_track_remove_highlighting(EOF_SONG *sp, unsigned long track, char funct
 	{	//For each note set in the specified track
 		for(ctr = 0; ctr < eof_get_track_size(sp, track); ctr++)
 		{	//For each note in the specified track
-			if(!function || (function > 1))
+			if(function & 1)
 			{	//If the calling function signaled to remove the permanent highlight flag
 				flags = eof_get_note_flags(sp, track, ctr);
 				flags &= ~EOF_NOTE_FLAG_HIGHLIGHT;
 				eof_set_note_flags(sp, track, ctr, flags);	//Clear the note's permanent hightlight flag
 			}
-			if((function == 1) || (function > 1))
-			{	//If the calling function signaled to remove the temporary highlight flags
+			if(function & 6)
+			{	//If either temporary flag is to be removed
 				flags = eof_get_note_tflags(sp, track, ctr);
-				flags &= ~EOF_NOTE_TFLAG_HIGHLIGHT;
-				flags &= ~EOF_NOTE_TFLAG_HIGHLIGHT2;
-				eof_set_note_tflags(sp, track, ctr, flags);	//Clear the note's temporary hightlight flag
+				if(function & 2)
+				{	//If the calling function signaled to remove the non grid-snapped temporary highlight flag
+					flags &= ~EOF_NOTE_TFLAG_HIGHLIGHT;	//Clear it
+					eof_grid_snap_data_generated = 0;		//Track that the grid snap information is no longer known for notes
+				}
+				if(function & 4)
+				{	//If the calling function signaled to remove the in-arpeggio temporary highlight flag
+					flags &= ~EOF_NOTE_TFLAG_HIGHLIGHT2;	//Clear it
+				}
+				eof_set_note_tflags(sp, track, ctr, flags);
 			}
 		}
 		eof_menu_track_toggle_tech_view_state(sp, track);	//Toggle to the other note set as applicable
@@ -13427,7 +13434,7 @@ void eof_song_reapply_all_dynamic_highlighting(void)
 
 	for(ctr = 1; ctr < eof_song->tracks; ctr++)
 	{	//For each track
-		eof_track_remove_highlighting(eof_song, ctr, 1);	//Remove existing temporary highlighting from the track
+		eof_track_remove_highlighting(eof_song, ctr, 6);	//Remove all existing temporary highlighting from the track
 		if(eof_song->tags->highlight_unsnapped_notes || eof_notes_panel_wants_grid_snap_data)
 			eof_song_highlight_non_grid_snapped_notes(eof_song, ctr);	//Re-create the non grid snapped highlighting as appropriate
 		if(eof_song->tags->highlight_arpeggios)

@@ -1208,12 +1208,13 @@ void eof_unflatten_difficulties(EOF_SONG *sp, unsigned long track);
 
 void eof_hightlight_all_notes_above_fret_number(EOF_SONG *sp, unsigned long track, unsigned char fretnum);
 	//Sets the highlight status on all notes in the specified track that use any fret higher than the specified number, using eof_note_get_highest_fret() to check all normal and tech notes
-void eof_track_remove_highlighting(EOF_SONG *sp, unsigned long track, char function);
+void eof_track_remove_highlighting(EOF_SONG *sp, unsigned long track, unsigned char function);
 	//Removes the highlight status on all notes (and tech notes if applicable) in the specified track
 	//If track is the active track, also clears the the difficulty-specific highlight status arrays (eof_track_diff_highlighted_status[] and eof_track_diff_highlighted_tech_note_status[] which would need to be rebuilt by eof_detect_difficulties() later)
-	//If function is 0, the permanent highlight flag (EOF_NOTE_FLAG_HIGHLIGHT) is removed from the notes
-	//If function is 1, the temporary highlight flag (EOF_NOTE_TFLAG_HIGHLIGHT) is removed from the notes
-	//If function is any other value, both highlight flags are removed from the notes
+	//function is a bitmask specifying which highlighting flags to clear:
+	//	If function & 1 is nonzero, the permanent highlight flag (EOF_NOTE_FLAG_HIGHLIGHT) is removed from the notes
+	//	If function & 2 is nonzero, the non grid-snapped temporary highlight flag (EOF_NOTE_TFLAG_HIGHLIGHT) is removed from the notes
+	//	If function & 4 is nonzero, the in-arpeggio temporary highlight flag (EOF_NOTE_TFLAG_HIGHLIGHT2) is removed from the notes
 
 extern SAMPLE *eof_export_audio_time_range_sample;
 void eof_export_audio_time_range(ALOGG_OGG * ogg, double start_time, double end_time, const char * fn);

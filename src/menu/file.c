@@ -1911,10 +1911,10 @@ int eof_menu_file_preferences(void)
 		eof_display_info_panel();	//Create/destroy the information panel instance accordingly
 	}
 	if(eof_song)
-	{	//If a chart is loaded)
+	{	//If a chart is loaded
 		if(((original_eof_prefer_midi_friendly_grid_snapping != eof_prefer_midi_friendly_grid_snapping) && eof_song->tags->highlight_unsnapped_notes) || eof_notes_panel_wants_grid_snap_data)
 		{	//If the "Prefer MIDI friendly grid snaps" preference changed, and unsnapped notes are to be highlighted, or the notes panel wants to use the grid snap statuses
-			eof_song_reapply_all_dynamic_highlighting();
+			eof_grid_snap_data_generated = 0;	//Track that the grid snap information is no longer known for notes
 		}
 		if((original_eof_rocksmith_focus != eof_rocksmith_focus) && eof_rocksmith_focus)
 		{	//If the Rocksmith focus preference was just enabled

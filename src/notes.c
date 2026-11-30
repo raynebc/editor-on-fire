@@ -5709,8 +5709,9 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 	//The active track has at least one note out of grid snap
 	if(!ustricmp(macro, "IF_TRACK_HAS_UNSNAPPED_NOTES"))
 	{
-		if(!eof_notes_panel_wants_grid_snap_data && !eof_song->tags->highlight_unsnapped_notes)
-		{	//If grid snap status for notes was not being maintained yet
+		if(!eof_grid_snap_data_generated)
+		{	//If grid snap status for notes isn't rebuilt yet since the last chart edit
+			eof_track_remove_highlighting(eof_song, eof_selected_track, 2);				//Remove any existing out of grid snap temporary highlighting from the active track
 			eof_song_highlight_non_grid_snapped_notes(eof_song, eof_selected_track);	//Re-apply the EOF_NOTE_TFLAG_HIGHLIGHT flag to notes as applicable
 		}
 		eof_notes_panel_wants_grid_snap_data = 1;

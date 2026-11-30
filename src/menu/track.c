@@ -4151,7 +4151,7 @@ int eof_menu_track_remove_highlighting(void)
 	{	//If the feature to highlight notes in arpeggios is enabled, disable it now
 		eof_song->tags->highlight_arpeggios = 0;
 	}
-	eof_track_remove_highlighting(eof_song, eof_selected_track, 2);	//Remove all highlighting
+	eof_track_remove_highlighting(eof_song, eof_selected_track, 7);	//Remove all highlighting
 	return 1;
 }
 

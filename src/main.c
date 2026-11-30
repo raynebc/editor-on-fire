@@ -431,6 +431,7 @@ char eof_last_snap_mode = EOF_SNAP_OFF;
 int eof_snap_interval = 1;
 char eof_custom_snap_measure = 0;	//Boolean: The user set a custom grid snap interval defined in measures instead of beats
 char eof_notes_panel_wants_grid_snap_data = 0;	//Set to true if any macros in the active notes panel require eof_song_highlight_non_grid_snapped_notes() to be used to maintain the EOF_NOTE_TFLAG_HIGHLIGHT flags for notes
+char eof_grid_snap_data_generated = 0;	//Reset when the out of grid snap temporary flags are removed, when an undo state is made or conditions otherwise invalidate this temporary flag's existing application, set to 1 when it is applied
 
 char          eof_hopo_view = EOF_HOPO_RF;
 
@@ -1488,6 +1489,7 @@ void eof_prepare_undo(int type)
 		}
 //		allegro_message("backup saved\n%s", eof_temp_filename);
 	}
+	eof_grid_snap_data_generated = 0;		//Assume that any chart alteration could have invalidated any existing grid snap temporary flag status for existing notes
 }
 
 long eof_get_previous_note(long cnote, int function)
@@ -2633,8 +2635,6 @@ void eof_read_global_keys(void)
 		/* decrease tempo by .01BPM (SHIFT+CTRL+-) */
 		if(eof_key_code == KEY_MINUS)	//Use the scan code because CTRL+- cannot be reliably detected via ASCII value
 		{
-			int updated = 0;
-
 			if(KEY_EITHER_SHIFT)
 			{	//If SHIFT is held
 				eof_shift_used = 1;	//Track that the SHIFT key was used
@@ -2648,7 +2648,6 @@ void eof_read_global_keys(void)
 				}
 				eof_menu_beat_adjust_bpm(tempochange);
 				eof_use_key();
-				updated = 1;
 			}
 			else
 			{	//If SHIFT is not held
@@ -2658,12 +2657,7 @@ void eof_read_global_keys(void)
 					eof_menu_beat_adjust_bpm(tempochange);
 
 					eof_use_key();
-					updated = 1;
 				}
-			}
-			if(updated && (eof_song->tags->highlight_unsnapped_notes || eof_notes_panel_wants_grid_snap_data))
-			{	//If one of the valid shortcuts for this command (ie. not CTRL+-) was intercepted, and unsnapped notes are to be highlighted or tracked for the notes panel
-				eof_song_reapply_all_dynamic_highlighting();
 			}
 		}
 
@@ -2672,8 +2666,6 @@ void eof_read_global_keys(void)
 		/* increase tempo by .01BPM (SHIFT+CTRL+(plus)) */
 		if(eof_key_code == KEY_EQUALS)	//Use the scan code because CTRL+= cannot be reliably detected via ASCII value
 		{
-			int updated = 0;
-
 			if(KEY_EITHER_SHIFT)
 			{	//If SHIFT is held
 				eof_shift_used = 1;	//Track that the SHIFT key was used
@@ -2687,7 +2679,6 @@ void eof_read_global_keys(void)
 				}
 				eof_menu_beat_adjust_bpm(tempochange);
 				eof_use_key();
-				updated = 1;
 			}
 			else
 			{	//The SHIFT key is not held
@@ -2696,12 +2687,7 @@ void eof_read_global_keys(void)
 					tempochange = 1.0;
 					eof_menu_beat_adjust_bpm(tempochange);
 					eof_use_key();
-					updated = 1;
 				}
-			}
-			if(updated && (eof_song->tags->highlight_unsnapped_notes || eof_notes_panel_wants_grid_snap_data))
-			{	//If one of the valid shortcuts for this command (ie. not CTRL++) was intercepted, and unsnapped notes are to be highlighted or tracked for the notes panel
-				eof_song_reapply_all_dynamic_highlighting();
 			}
 		}
 	}//If a song is loaded

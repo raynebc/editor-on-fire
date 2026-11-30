@@ -601,6 +601,7 @@ extern char eof_last_snap_mode;
 extern int eof_snap_interval;
 extern char eof_custom_snap_measure;
 extern char eof_notes_panel_wants_grid_snap_data;
+extern char eof_grid_snap_data_generated;
 
 extern char          eof_hopo_view;
 

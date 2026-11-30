@@ -2939,14 +2939,6 @@ if(KEY_EITHER_ALT && (eof_key_code == KEY_V))
 				{	//Otherwise move by one grid snap
 					(void) eof_menu_note_move_by_grid_snap(-1, &undo_made);
 				}
-				if(eof_song->tags->highlight_unsnapped_notes || eof_notes_panel_wants_grid_snap_data)
-				{	//If the user has enabled the dynamic highlighting of non grid snapped notes or the notes panel wants this information
-					eof_track_remove_highlighting(eof_song, eof_selected_track, 1);	//Remove existing temporary highlighting from the track
-					eof_song_highlight_non_grid_snapped_notes(eof_song, eof_selected_track);	//Re-create the temporary highlighting as appropriate
-					if(eof_song->tags->highlight_arpeggios)
-						eof_song_highlight_arpeggios(eof_song, eof_selected_track);	//Re-create the arpeggio highlighting as appropriate
-					(void) eof_detect_difficulties(eof_song, eof_selected_track);	//Update arrays for note set population and highlighting to reflect the active track
-				}
 			}
 			eof_use_key();
 		}
@@ -3004,14 +2996,6 @@ if(KEY_EITHER_ALT && (eof_key_code == KEY_V))
 				else
 				{	//Otherwise move by one grid snap
 					(void) eof_menu_note_move_by_grid_snap(1, &undo_made);
-				}
-				if(eof_song->tags->highlight_unsnapped_notes || eof_notes_panel_wants_grid_snap_data)
-				{	//If the user has enabled the dynamic highlighting of non grid snapped notes or the notes panel wants this information
-					eof_track_remove_highlighting(eof_song, eof_selected_track, 1);	//Remove existing temporary highlighting from the track
-					eof_song_highlight_non_grid_snapped_notes(eof_song, eof_selected_track);	//Re-create the highlighting as appropriate
-					if(eof_song->tags->highlight_arpeggios)
-						eof_song_highlight_arpeggios(eof_song, eof_selected_track);	//Re-create the arpeggio highlighting as appropriate
-					(void) eof_detect_difficulties(eof_song, eof_selected_track);	//Update arrays for note set population and highlighting to reflect the active track
 				}
 			}
 			eof_use_key();
@@ -8066,7 +8050,6 @@ void eof_editor_logic_common(void)
 								{	//If the first beat marker's position has changed
 									eof_fixup_notes(eof_song);								//Update note highlighting
 									(void) eof_detect_difficulties(eof_song, eof_selected_track);		//Update tab highlighting
-									eof_song_reapply_all_dynamic_highlighting();
 								}
 							}
 						}
@@ -8084,7 +8067,6 @@ void eof_editor_logic_common(void)
 						}
 						eof_fixup_notes(eof_song);							//Update note highlighting
 						(void) eof_detect_difficulties(eof_song, eof_selected_track);	//Update tab highlighting
-						eof_song_reapply_all_dynamic_highlighting();
 					}
 					eof_moving_anchor = 0;
 					eof_mouse_drug = 0;

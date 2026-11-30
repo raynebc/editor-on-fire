@@ -1199,7 +1199,6 @@ int eof_menu_song_properties(void)
 			}
 			eof_clear_input();
 		}
-		eof_song_reapply_all_dynamic_highlighting();
 		if(eof_etext7[0] != '\0')
 		{	//If the band difficulty field is populated
 			difficulty = eof_etext7[0] - '0';	//Convert the ASCII character to its numerical value
@@ -2345,7 +2344,6 @@ int eof_menu_song_add_silence(void)
 			(void) eof_detect_difficulties(eof_song, eof_selected_track);	//Update arrays for note set population and highlighting to reflect the active track
 			eof_window_title_dirty = 1;
 			eof_truncate_chart(eof_song);	//Update number of beats and the chart length as appropriate
-			eof_song_reapply_all_dynamic_highlighting();
 		}
 	}//User clicked OK
 	eof_show_mouse(NULL);
@@ -5058,6 +5056,8 @@ void eof_song_highlight_non_grid_snapped_notes(EOF_SONG *sp, unsigned long track
 		}
 		eof_menu_track_toggle_tech_view_state(sp, track);	//Toggle to the other note set as applicable
 	}
+
+	eof_grid_snap_data_generated = 1;	//Track that the grid snap information is now known for notes
 }
 
 unsigned long eof_song_count_non_grid_snapped_notes(EOF_SONG *sp, unsigned long track)
