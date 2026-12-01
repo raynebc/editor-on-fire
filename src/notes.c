@@ -56,6 +56,8 @@ char eof_notes_macro_harm1_lyric_line_has_overdrive[50];
 char eof_notes_macro_harm3_lyric_line[50];
 char eof_notes_macro_lyric_not_covered_in_prev_vocal_set[50];
 char eof_notes_macro_ir_comments_defined[50];
+char eof_notes_macro_invalid_drum_chord_warning[50];
+char eof_notes_macro_invalid_drum_chord[50];
 char eof_notes_inactive_track_has_rs_warnings = 0;
 char eof_notes_inactive_track_has_rs_errors = 0;
 
@@ -2993,6 +2995,20 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		return 1;
 	}
 
+	if(!ustricmp(macro, "FIRST_INVALID_DRUM_CHORD_WARNING"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_invalid_drum_chord_warning);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_INVALID_DRUM_CHORD"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_invalid_drum_chord);
+
+		return 1;
+	}
+
 
 	///DEBUGGING MACROS
 	//The selected beat's PPQN value (used to calculate its BPM)
@@ -3863,17 +3879,82 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 
 	if(!ustricmp(macro, "IF_TRACK_DIFF_HAS_INVALID_DRUM_CHORDS"))
 	{
+		eof_notes_macro_invalid_drum_chord_warning[0] = '\0';	//Erase these strings
+		eof_notes_macro_invalid_drum_chord[0] = '\0';
 		if(eof_song->track[eof_selected_track]->track_behavior == EOF_DRUM_TRACK_BEHAVIOR)
 		{	//If either drum track is active
 			for(ctr = 0; ctr < tracksize; ctr++)
 			{	//For each note in the track
 				if(eof_get_note_type(eof_song, eof_selected_track, ctr) == eof_note_type)
 				{	//If the note is in the active difficulty
-					unsigned char mask = eof_get_note_note(eof_song, eof_selected_track, ctr);
+					unsigned char note = eof_get_note_note(eof_song, eof_selected_track, ctr);
+					unsigned char flam = eof_get_note_flam(eof_song, eof_selected_track, ctr);
+					unsigned long flags = eof_get_note_flags(eof_song, eof_selected_track, ctr);
+					unsigned char handcount = 0, footcount = 0, secondpedal = 0, specialwarning = 0;
 
-					mask &= ~1;	//Clear any gem on lane 1, since it is not played with the players hands
-					if(eof_note_count_colors_bitmask(mask) > 2)
-					{	//If this drum note would take more than two hands to play
+					if(note & 1)
+					{	//Bass drum
+						footcount++;
+						note &= ~1;	//Clear this bit, this gem is played with a foot and not with a hand
+						if(flam & 1)
+						{	//Bass drum flam
+							footcount++;
+							flam &= ~1;	//Clear this flam bit, this gem requires an extra foot and not a hand
+						}
+						if(flags & EOF_DRUM_NOTE_FLAG_DBASS)
+						{	//Expert+ bass drum
+							secondpedal = 1;	//Track this
+						}
+					}
+					if((note & 4) && (flags & EOF_DRUM_NOTE_FLAG_Y_CYMBAL) && (flags & EOF_DRUM_NOTE_FLAG_Y_HI_HAT_PEDAL) && !(flags & EOF_DRUM_NOTE_FLAG_Y_COMBO))
+					{	//If this is a yellow cymbal with no yellow tom, and is marked as a pedal controlled hi hat note
+						footcount++;
+						note &= ~4;	//Clear this bit, this gem is played with a foot and not with a hand
+						if(secondpedal)
+						{	//Double bass implies both feet are busy at the time, so a pedal controlled hi hat is questionable
+							specialwarning = 1;
+						}
+					}
+					if((note & 4) && (flags & EOF_DRUM_NOTE_FLAG_Y_CYMBAL))
+					{	//If this is a yellow cymbal+tom gem
+						handcount++;		//It requires another hand to play
+					}
+					if((note & 8) && (flags & EOF_DRUM_NOTE_FLAG_B_CYMBAL))
+					{	//If this is a blue cymbal+tom gem
+						handcount++;		//It requires another hand to play
+					}
+					if((note & 16) && (flags & EOF_DRUM_NOTE_FLAG_G_CYMBAL))
+					{	//If this is a green cymbal+tom gem
+						handcount++;		//It requires another hand to play
+					}
+					handcount += eof_note_count_colors_bitmask(note);	//All other drum gems are played with one hand each
+					handcount += eof_note_count_colors_bitmask(flam);	//Each drum gem that is a flam also requires a second hand to hit
+					if((handcount > 2) || (footcount > 2) || specialwarning)
+					{	//If this drum note would take more than two hands/feet to play
+						if(specialwarning)
+						{	//Warn about an implied charting error
+							snprintf(eof_notes_macro_invalid_drum_chord_warning, sizeof(eof_notes_macro_invalid_drum_chord_warning) - 1, "At least one drum chord implies using > 2 feet:");
+						}
+						else
+						{	//Warn about an overt charting error (requiring more than 2 hands or 2 feet at any one time
+							char *str1 = "hands and feet";
+							char *str2 = "hands";
+							char *str3 = "feet";
+							char *warning;
+							if(handcount > 2)
+							{
+								if(footcount > 2)
+									warning = str1;	//Warn about needing > 2 hand and > 2 feet
+								else
+									warning = str2;	//Warn about needing > 2 hands
+							}
+							else
+								warning = str3;	//Warn about needing > 2 feet
+
+							snprintf(eof_notes_macro_invalid_drum_chord_warning, sizeof(eof_notes_macro_invalid_drum_chord_warning) - 1, "At least one drum chord uses > 2 %s:", warning);
+						}
+						eof_notes_panel_print_time(eof_get_note_pos(eof_song, eof_selected_track, ctr), time_string, panel->timeformat);	//Build the timestamp in the current time format
+						snprintf(eof_notes_macro_invalid_drum_chord, sizeof(eof_notes_macro_invalid_drum_chord) - 1, "%s - diff %u : pos %s", eof_song->track[eof_selected_track]->name, eof_get_note_type(eof_song, eof_selected_track, ctr), time_string);	//Write a string identifying the offending note
 						dest_buffer[0] = '\0';
 						return 3;	//True
 					}
@@ -6058,6 +6139,8 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 				}
 			}
 		}
+
+		return 2;	//False
 	}
 
 	//Notes with dislike names selected

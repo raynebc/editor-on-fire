@@ -6611,8 +6611,7 @@ int eof_build_arrangement_string(EOF_SONG *sp, unsigned long track)
 	char *str;
 	char *type1str[5] = {"", "combo", "rhythm", "lead", "bass"};
 	char *type2str[3] = {"", "bonus", "alternate"};
-	char *type3str[2] = {"", "picked"};
-	unsigned char type1, type2 = 0, type3 = 0;
+	unsigned char type1, type2 = 0;
 
 	if((sp == NULL) || !track || (track >= sp->tracks) || !eof_track_is_pro_guitar_track(sp, track))
 		return 0;	//Return error
@@ -6640,6 +6639,6 @@ int eof_build_arrangement_string(EOF_SONG *sp, unsigned long track)
 	else if(sp->track[track]->flags & EOF_TRACK_FLAG_RS_ALT_ARR)
 		type2 = 2;
 
-	snprintf(str, EOF_ARR_CONFIG_STR_SIZE, "%s%s%s%s%s", type1str[type1], (type1 && type2 ? "," : ""), type2str[type2], ((type1 || type2) && type3 ? "," : ""), type3str[type3]);
+	snprintf(str, EOF_ARR_CONFIG_STR_SIZE, "%s%s%s", type1str[type1], (type1 && type2 ? "," : ""), type2str[type2]);
 	return 1;
 }
