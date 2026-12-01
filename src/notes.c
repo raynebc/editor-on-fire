@@ -62,6 +62,7 @@ char eof_notes_inactive_track_has_rs_warnings = 0;
 char eof_notes_inactive_track_has_rs_errors = 0;
 
 unsigned long eof_notes_macro_number_non_grid_snapped_notes = 0;	//Stores the number of non-grid snapped notes as determined during the last processing of the %IF_TRACK_HAS_UNSNAPPED_NOTES% macro
+int eof_notes_macro_note_subceeding_fhp_result = 0, eof_notes_macro_note_exceeding_fhp_result = 0;	//Allow the results of the IF_ACTIVE_TRACK_RS_ANY_NOTE_SUBCEEDS_FHP and IF_ACTIVE_TRACK_RS_ANY_NON_TAP_NOTE_EXCEEDS_FHP_BY_ macros be processed together in a combined loop by PREPROCESS_RS_FHP_CHECKS for reduced overhead
 
 EOF_TEXT_PANEL *eof_create_text_panel(char *filename, int builtin)
 {
@@ -437,9 +438,9 @@ int eof_expand_notes_window_text(char *src_buffer, char *dest_buffer, unsigned l
 
 int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel)
 {
-	unsigned long tracknum, tracksize, ctr, bitmask, pixelcount, count = 0, totalnotecount = 0;
+	unsigned long tracknum, tracksize, ctr, ctr2, bitmask, pixelcount, count = 0, totalnotecount = 0;
 	EOF_PHRASE_SECTION *phraseptr;
-	char album_art_filename[1024];
+	char album_art_filename[1024], time_string[15] = {0};
 	char *count_string, *color_string, *gem_string, *status_string;
 	EOF_PRO_GUITAR_TRACK *tp = NULL;
 	EOF_VOCAL_TRACK *vp = NULL;
@@ -819,6 +820,91 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		dest_buffer[0] = '\0';
 		panel->flush = 1;
 		panel->symbol = 'l';	//In the symbols font, l is the pre-bend character
+		return 1;
+	}
+
+
+	///PROCESSING MACROS
+	//Process the IF_ACTIVE_TRACK_RS_ANY_NOTE_SUBCEEDS_FHP and IF_ACTIVE_TRACK_RS_ANY_NON_TAP_NOTE_EXCEEDS_FHP_BY_# macros together in a combined loop to reduce overhead
+	count_string = strcasestr_spec(macro, "PREPROCESS_RS_FHP_CHECKS_");	//Get a pointer to the text that would be the fret count
+	if(count_string)
+	{	//If the macro is this string
+		unsigned char lowestfret, highestfret, fhp, fhp_looked_up;
+		unsigned long fretcount;
+		unsigned char subceed_check_complete = 0, exceed_check_complete = 0;
+
+		if(!eof_music_paused)
+			return 1;	//If the chart is not paused, cancel processing of this processing intensive macro
+		if(!eof_read_macro_number(count_string, &fretcount))
+			return 1;	//If the number could not be parsed, cancel this processing
+
+		eof_notes_macro_note_subceeding_fhp_result = eof_notes_macro_note_exceeding_fhp_result = 2;	//Unless found otherwise, both test results will be presumed false
+		eof_notes_macro_note_subceeding_fhp[0] = '\0';	//Erase these strings
+		eof_notes_macro_note_exceeding_fhp[0] = '\0';
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(ctr2 = 0; ctr2 < tp->pgnotes; ctr2++)
+			{	//For each normal note in the track
+				fhp_looked_up = 0;
+
+				//Perform the subceed check if it's incomplete, cache the effective FHP
+				if(!subceed_check_complete || (ctr != eof_selected_track))
+				{	//If the IF_ACTIVE_TRACK_RS_ANY_NOTE_SUBCEEDS_FHP check isn't completed (or no inactive track has triggered the check conditions)
+					lowestfret = eof_pro_guitar_note_lowest_fret(tp, ctr2);	//Find the lowest used fret for the note
+					fhp = eof_pro_guitar_track_find_effective_fret_hand_position(tp, tp->pgnote[ctr2]->type, tp->pgnote[ctr2]->pos);	//Find if there's a fret hand position in effect for the note
+					fhp_looked_up = 1;
+
+					if(lowestfret && fhp && (lowestfret < fhp))
+					{	//If there is a fretted string for this note, and it is below the defined FHP (if any)
+						if(ctr != eof_selected_track)
+						{	//If this isn't the active track
+							eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
+							break;	//Stop processing the rest of this track
+						}
+						eof_notes_panel_print_time(tp->pgnote[ctr2]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+						snprintf(eof_notes_macro_note_subceeding_fhp, sizeof(eof_notes_macro_note_subceeding_fhp) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[ctr2]->type, time_string);	//Write a string identifying the offending note
+						subceed_check_complete = 1;
+						eof_notes_macro_note_subceeding_fhp_result = 3;	//True
+					}
+				}
+
+				//Perform the exceed check if it's incomplete
+				if(!exceed_check_complete || (ctr != eof_selected_track))
+				{	//If the IF_ACTIVE_TRACK_RS_ANY_NON_TAP_NOTE_EXCEEDS_FHP_BY_# check isn't completed (or no inactive track has triggered the check conditions)
+					if(!(tp->pgnote[ctr2]->flags & EOF_PRO_GUITAR_NOTE_FLAG_TAP))
+					{	//If this isn't a note with tap status
+						highestfret = eof_pro_guitar_note_highest_fret(tp, ctr2);	//Find the highest used fret for the note
+						if(!fhp_looked_up)
+						{	//If the effective FHP wasn't cached from the subceed test
+							fhp = eof_pro_guitar_track_find_effective_fret_hand_position(tp, tp->pgnote[ctr2]->type, tp->pgnote[ctr2]->pos);	//Find if there's a fret hand position in effect for the note
+						}
+						if(highestfret && fhp && (highestfret > fhp + fretcount))
+						{	//If there is a fretted string for this note, and it is exceeds the given the defined FHP (if any) by the given amount
+							if(ctr != eof_selected_track)
+							{	//If this isn't the active track
+								eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
+								break;	//Stop processing the rest of this track
+							}
+							eof_notes_panel_print_time(tp->pgnote[ctr2]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+							snprintf(eof_notes_macro_note_exceeding_fhp, sizeof(eof_notes_macro_note_exceeding_fhp) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[ctr2]->type, time_string);	//Write a string identifying the offending note
+							exceed_check_complete = 1;
+							eof_notes_macro_note_exceeding_fhp_result = 3;	//True
+						}
+					}
+				}
+
+				if((ctr == eof_selected_track) && subceed_check_complete && exceed_check_complete)
+					break;	//If both checks were completed for the active track, stop processing the rest of this track
+			}
+		}
+
+		dest_buffer[0] = '\0';
 		return 1;
 	}
 
@@ -4943,6 +5029,9 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 	{
 		unsigned char lowestfret, fhp;
 
+		if(eof_notes_macro_note_subceeding_fhp_result)
+			return eof_notes_macro_note_subceeding_fhp_result;	//If this result was already found with the PREPROCESS_RS_FHP_CHECKS macro, return the cached result
+
 		eof_notes_macro_note_subceeding_fhp[0] = '\0';	//Erase this string
 		if(!eof_music_paused)
 			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
@@ -4982,6 +5071,9 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 	{	//If the macro is this string
 		unsigned char highestfret, fhp;
 		unsigned long fretcount;
+
+		if(eof_notes_macro_note_exceeding_fhp_result)
+			return eof_notes_macro_note_exceeding_fhp_result;	//If this result was already found with the PREPROCESS_RS_FHP_CHECKS macro, return the cached result
 
 		eof_notes_macro_note_exceeding_fhp[0] = '\0';	//Erase this string
 		if(!eof_music_paused)
@@ -5656,8 +5748,6 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_NOTES_NAME_MAJ_CONFLICT"))
 	{	//If the macro is this string
 		eof_notes_macro_note_name_maj_conflict[0] = '\0';	//Erase this string
-		if(!eof_music_paused)
-			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
 		for(ctr = 1; ctr < eof_song->tracks; ctr++)
 		{	//For each track in the project
 			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
@@ -5695,8 +5785,6 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		unsigned char unused = 0;
 
 		eof_notes_macro_finger_violations[0] = '\0';	//Erase this string
-		if(!eof_music_paused)
-			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
 		for(ctr = 1; ctr < eof_song->tracks; ctr++)
 		{	//For each track in the project
 			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
@@ -6528,6 +6616,9 @@ void eof_render_text_panel(EOF_TEXT_PANEL *panel, int opaque)
 	panel->endline = 0;
 	panel->endpanel = 0;
 	panel->last_notice = panel->this_notice = 0;
+
+	//Initialize cached lookup results
+	eof_notes_macro_note_subceeding_fhp_result = eof_notes_macro_note_exceeding_fhp_result = 0;
 
 	if((eof_log_level > 2) && !panel->logged)
 	{	//If exhaustive logging is enabled and this panel hasn't been logged since it was loaded

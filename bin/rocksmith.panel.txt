@@ -8,6 +8,9 @@ Rocksmith Panel (%TEXT_FILE%)
 
 %IF_CHART_HAS_ANY_NOTES%%!IF_TEMPO_MAP_LOCKED%%DISPLAY_ALERT%Tempo map is unlocked.%ENDIF%%!IF_CLICK_AND_DRAG_DISABLED%%DISPLAY_ALERT% Click and drag is enabled.
 
+;Pre-process combined checks to reduce duplicated processing, with a parameter to check non tap notes exceeding the FHP by 8 frets
+%PREPROCESS_RS_FHP_CHECKS_8%
+
 ;Tempo checks
 %IF_ANY_TEMPO_SUBCEEDS_40%%DISPLAY_ERROR%At least one tempo change is less than 40BPM:%NEWLINE%%FIRST_BEAT_SUBCEEDING_TEMPO%
 %IF_ANY_TEMPO_EXCEEDS_300%%DISPLAY_ERROR%At least one tempo change is more than 300BPM:%NEWLINE%%FIRST_BEAT_EXCEEDING_TEMPO%

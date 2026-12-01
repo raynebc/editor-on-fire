@@ -5545,10 +5545,10 @@ unsigned long eof_get_rs_techniques(EOF_SONG *sp, unsigned long track, unsigned 
 			{	//If this tech note (and all those that follow) are after the end position of this note
 				break;	//Break from loop, no more overlapping notes will be found
 			}
-			if((tp->technote[ctr]->type != tp->pgnote[notenum]->type) || !(bitmask & tp->technote[ctr]->note))
-				continue;	//If the tech note isn't in the same difficulty as the specified note or it doesn't use the same string, skip it
 			if(tp->technote[ctr]->pos < notepos)
 				continue;	//If this tech note does not overlap with the specified note, skip it
+			if((tp->technote[ctr]->type != tp->pgnote[notenum]->type) || !(bitmask & tp->technote[ctr]->note))
+				continue;	//If the tech note isn't in the same difficulty as the specified note or it doesn't use the same string, skip it
 
 			thistechflags = tp->technote[ctr]->flags;
 			techflags |= thistechflags;

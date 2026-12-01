@@ -9262,9 +9262,10 @@ int eof_create_image_sequence(char benchmark_only)
 		endtime = clock();	//Get the start time of the image sequence export
 		fps = (double)framectr / ((double)(endtime - starttime) / (double)CLOCKS_PER_SEC);	//Find the average FPS
 		set_window_title("Benchmarking image sequence: 100%");
+		(void) snprintf(eof_log_string, sizeof(eof_log_string) - 1, "\t%lu frames rendered in %lu clocks (%f seconds) -> %fFPS", framectr, endtime - starttime, ((double)(endtime - starttime) / (double)CLOCKS_PER_SEC), fps);
+		eof_log(eof_log_string, 1);
 		(void) snprintf(windowtitle, sizeof(windowtitle) - 1, "Average render rate was %.2fFPS",fps);
 		allegro_message("%s", windowtitle);
-		eof_log(windowtitle, 1);
 	}
 
 	eof_window_title_dirty = 1;
@@ -11493,16 +11494,16 @@ char eof_pro_guitar_note_bitmask_has_tech_note(EOF_PRO_GUITAR_TRACK *tp, unsigne
 		{	//If this tech note (and all those that follow) are after the end position of this note
 			break;	//Break from loop, no overlapping note will be found
 		}
+		if(tp->technote[ctr]->pos < notepos)
+			continue;	//If this tech note does not overlap with the specified pro guitar regular note, skip it
+
 		if((tp->technote[ctr]->type == tp->pgnote[note]->type) && (mask & tp->technote[ctr]->note))
 		{	//If the tech note is in the same difficulty as the pro guitar regular note and uses any of the specified strings
-			if(tp->technote[ctr]->pos >= notepos)
-			{	//If this tech note overlaps with the specified pro guitar regular note
-				if(technote_num)
-				{	//If the calling function passed a non NULL address
-					*technote_num = ctr;	//Return the index number of the first tech note that overlaps with the specified note
-				}
-				return 1;	//Return overlapping tech note found
+			if(technote_num)
+			{	//If the calling function passed a non NULL address
+				*technote_num = ctr;	//Return the index number of the first tech note that overlaps with the specified note
 			}
+			return 1;	//Return overlapping tech note found
 		}
 	}
 	return 0;	//Return overlapping tech note not found
