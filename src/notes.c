@@ -62,7 +62,11 @@ char eof_notes_inactive_track_has_rs_warnings = 0;
 char eof_notes_inactive_track_has_rs_errors = 0;
 
 unsigned long eof_notes_macro_number_non_grid_snapped_notes = 0;	//Stores the number of non-grid snapped notes as determined during the last processing of the %IF_TRACK_HAS_UNSNAPPED_NOTES% macro
-int eof_notes_macro_note_subceeding_fhp_result = 0, eof_notes_macro_note_exceeding_fhp_result = 0;	//Allow the results of the IF_ACTIVE_TRACK_RS_ANY_NOTE_SUBCEEDS_FHP and IF_ACTIVE_TRACK_RS_ANY_NON_TAP_NOTE_EXCEEDS_FHP_BY_ macros be processed together in a combined loop by PREPROCESS_RS_FHP_CHECKS for reduced overhead
+int eof_notes_macro_note_subceeding_fhp_result = 0, eof_notes_macro_note_exceeding_fhp_result = 0;	//Allow the results of the IF_ACTIVE_TRACK_RS_ANY_NOTE_SUBCEEDS_FHP and IF_ACTIVE_TRACK_RS_ANY_NON_TAP_NOTE_EXCEEDS_FHP_BY_ macros to be processed together in a combined loop by PREPROCESS_RS_FHP_CHECKS for reduced overhead
+unsigned long eof_notes_macro_preprocess_rs_fhp_checks_target_fret = 0;	//Store the parameter to PREPROCESS_RS_FHP_CHECKS_# so if the IF_ACTIVE_TRACK_RS_ANY_NON_TAP_NOTE_EXCEEDS_FHP_BY_# macro is used with a different value, it can be processed again
+
+int eof_notes_macro_slide_exceeding_fret_result = 0, eof_notes_macro_pitched_slide_missing_end_fret_result = 0, eof_notes_macro_pitched_slide_missing_linknext_result = 0;	//Allow the results of the IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_#, IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_END_FRET and IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_LINKNEXT macros to be processed together in a combined loop by PREPROCESS_RS_SLIDE_CHECKS_ for reduced overhead
+unsigned long eof_notes_macro_preprocess_rs_slide_checks_target_fret = 0;	//Store the parameter to PREPROCESS_RS_SLIDE_CHECKS_# so if the IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_# macro is used with a different value, it can be processed again (ie. RS1 limit check versus RS2 limit check)
 
 EOF_TEXT_PANEL *eof_create_text_panel(char *filename, int builtin)
 {
@@ -446,6 +450,7 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	EOF_VOCAL_TRACK *vp = NULL;
 	double percent;
 	unsigned long min = 0, sec, ms;
+	EOF_RS_TECHNIQUES tech = {0};
 
 	if(!macro || !dest_buffer || (dest_buffer_size < 1) || !panel)
 		return 0;	//Invalid parameters
@@ -838,6 +843,7 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		if(!eof_read_macro_number(count_string, &fretcount))
 			return 1;	//If the number could not be parsed, cancel this processing
 
+		eof_notes_macro_preprocess_rs_fhp_checks_target_fret = fretcount;	//Remember this so IF_ACTIVE_TRACK_RS_ANY_NON_TAP_NOTE_EXCEEDS_FHP_BY_# can tell if it can used the cached result
 		eof_notes_macro_note_subceeding_fhp_result = eof_notes_macro_note_exceeding_fhp_result = 2;	//Unless found otherwise, both test results will be presumed false
 		eof_notes_macro_note_subceeding_fhp[0] = '\0';	//Erase these strings
 		eof_notes_macro_note_exceeding_fhp[0] = '\0';
@@ -902,6 +908,117 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 				if((ctr == eof_selected_track) && subceed_check_complete && exceed_check_complete)
 					break;	//If both checks were completed for the active track, stop processing the rest of this track
 			}
+		}
+
+		dest_buffer[0] = '\0';
+		return 1;
+	}
+
+	//Process the IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_#, IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_END_FRET and IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_LINKNEXT macros together in a combined loop to reduce overhead
+	count_string = strcasestr_spec(macro, "PREPROCESS_RS_SLIDE_CHECKS_");	//Get a pointer to the text that would be the fret number
+	if(count_string)
+	{	//If the macro is this string
+		unsigned long target_fret, notectr, stringnum;
+		unsigned char exceed_check_complete = 0, end_fret_check_complete = 0, linknext_check_complete = 0, restore_tech_view;
+
+		if(!eof_music_paused)
+			return 1;	//If the chart is not paused, cancel processing of this processing intensive macro
+		if(!eof_read_macro_number(count_string, &target_fret))
+			return 1;	//If the number could not be parsed, cancel this processing
+
+		eof_notes_macro_preprocess_rs_slide_checks_target_fret = target_fret;	//Remember this so IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_# can tell if it can used the cached result
+		eof_notes_macro_slide_exceeding_fret_result = eof_notes_macro_pitched_slide_missing_end_fret_result = eof_notes_macro_pitched_slide_missing_linknext_result = 2;	//Unless found otherwise, all test results will be presumed false
+		eof_notes_macro_slide_exceeding_fret[0] = '\0';			//Erase these strings
+		eof_notes_macro_pitched_slide_missing_end_fret[0] = '\0';
+		eof_notes_macro_pitched_slide_missing_linknext[0] = '\0';
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
+			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+			{	//For each normal note in the track
+				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
+				{	//For each string used in this track
+					if(tp->pgnote[notectr]->note & bitmask)
+					{	//If this string is used by the note
+						//Determine techniques used by this note (including applicable technotes using this string), do NOT assume a slide end fret if none is defined
+						unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
+
+						//Perform the exceed check if it's incomplete, cache the techniques applied to this string
+						if(!exceed_check_complete || (ctr != eof_selected_track))
+						{	//If the IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_# check isn't completed (or no inactive track has triggered the check conditions)
+							if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN | EOF_PRO_GUITAR_NOTE_FLAG_UNPITCH_SLIDE))
+							{	//If the note uses slide technique on this string
+								if(((tech.slideto > 0) && (tech.slideto > target_fret)) || ((tech.unpitchedslideto > 0) && (tech.unpitchedslideto > target_fret)))
+								{	//If a pitched or unpitched slide goes above the target fret
+									if(ctr != eof_selected_track)
+									{	//If this isn't the active track
+										eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
+										notectr = tp->pgnotes;	//Set a condition to break from note loop
+										break;	//Break from string loop
+									}
+									eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+									snprintf(eof_notes_macro_slide_exceeding_fret, sizeof(eof_notes_macro_slide_exceeding_fret) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+									exceed_check_complete = 1;
+									eof_notes_macro_slide_exceeding_fret_result = 3;	//True
+								}
+							}
+						}
+
+						//Perform the end fret check if it's incomplete, cache the techniques applied to this string
+						if(!end_fret_check_complete || (ctr != eof_selected_track))
+						{	//If the IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_END_FRET check isn't completed (or no inactive track has triggered the check conditions)
+							if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN))
+							{	//If the note uses slide technique on this string
+								if(tech.slideto < 0)
+								{	//If no end of slide position is actually defined
+									if(ctr != eof_selected_track)
+									{	//If this isn't the active track
+										eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+										notectr = tp->pgnotes;	//Set a condition to break from the note loop
+										break;	//Break from string loop
+									}
+									eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+									snprintf(eof_notes_macro_pitched_slide_missing_end_fret, sizeof(eof_notes_macro_pitched_slide_missing_end_fret) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+									end_fret_check_complete = 1;
+									eof_notes_macro_pitched_slide_missing_end_fret_result = 3;	//True
+								}
+							}
+						}
+
+						//Perform the linknext check if it's incomplete
+						if(!linknext_check_complete || (ctr != eof_selected_track))
+						{	//If the IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_LINKNEXT check isn't completed (or no inactive track has triggered the check conditions)
+							if((tech.slideto > 0) && !tech.linknext)
+							{	//If this string of the note slides to a fret, but does not have linknext status
+								if(ctr != eof_selected_track)
+								{	//If this isn't the active track
+									eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+									notectr = tp->pgnotes;	//Set a condition to break from the note loop
+									break;	//Break from string loop
+								}
+								eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+								snprintf(eof_notes_macro_pitched_slide_missing_linknext, sizeof(eof_notes_macro_pitched_slide_missing_linknext) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+								linknext_check_complete = 1;
+								eof_notes_macro_pitched_slide_missing_linknext_result = 3;	//True
+							}
+						}
+					}
+
+					if((ctr == eof_selected_track) && exceed_check_complete && end_fret_check_complete && linknext_check_complete)
+						break;	//If all checks were completed for the active track, stop processing the rest of this track
+				}//For each string used in this track
+
+				if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+					break;	//If any Rocksmith errors have just been found for inactive tracks, and this isn't the active track, stop processing this track
+			}//For each normal note in the track
+			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
 		}
 
 		dest_buffer[0] = '\0';
@@ -4813,6 +4930,9 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 
 	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_LINKNEXT"))
 	{
+		if(eof_notes_macro_pitched_slide_missing_linknext_result)
+			return eof_notes_macro_pitched_slide_missing_linknext_result;	//If this result was already found with the PREPROCESS_RS_SLIDE_CHECKS macro, return the cached result
+
 		eof_notes_macro_pitched_slide_missing_linknext[0] = '\0';	//Erase this string
 		if(!eof_music_paused)
 			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
@@ -5072,41 +5192,41 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		unsigned char highestfret, fhp;
 		unsigned long fretcount;
 
-		if(eof_notes_macro_note_exceeding_fhp_result)
+		if(!eof_read_macro_number(count_string, &fretcount))
+			return 2;	//If the fret number was not successfully parsed, cancel processing of this macro
+		if(eof_notes_macro_note_exceeding_fhp_result && (fretcount == eof_notes_macro_preprocess_rs_fhp_checks_target_fret))
 			return eof_notes_macro_note_exceeding_fhp_result;	//If this result was already found with the PREPROCESS_RS_FHP_CHECKS macro, return the cached result
 
 		eof_notes_macro_note_exceeding_fhp[0] = '\0';	//Erase this string
 		if(!eof_music_paused)
 			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
-		if(eof_read_macro_number(count_string, &fretcount))
-		{	//If the fret count was successfully parsed
-			for(ctr = 1; ctr < eof_song->tracks; ctr++)
-			{	//For each track in the project
-				if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-					continue;	//Skip non pro guitar tracks
-				if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
-					continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
 
-				tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-				for(ctr2 = 0; ctr2 < tp->pgnotes; ctr2++)
-				{	//For each normal note in the track
-					if(!(tp->pgnote[ctr2]->flags & EOF_PRO_GUITAR_NOTE_FLAG_TAP))
-					{	//If this isn't a note with tap status
-						highestfret = eof_pro_guitar_note_highest_fret(tp, ctr2);	//Find the highest used fret for the note
-						fhp = eof_pro_guitar_track_find_effective_fret_hand_position(tp, tp->pgnote[ctr2]->type, tp->pgnote[ctr2]->pos);	//Find if there's a fret hand position in effect for the note
-						if(highestfret && fhp && (highestfret > fhp + fretcount))
-						{	//If there is a fretted string for this note, and it is exceeds the given the defined FHP (if any) by the given amount
-							if(ctr != eof_selected_track)
-							{	//If this isn't the active track
-								eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
-								break;	//Stop processing the rest of this track
-							}
-							eof_notes_panel_print_time(tp->pgnote[ctr2]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-							snprintf(eof_notes_macro_note_exceeding_fhp, sizeof(eof_notes_macro_note_exceeding_fhp) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[ctr2]->type, time_string);	//Write a string identifying the offending note
-							dest_buffer[0] = '\0';
-							retval = 3;	//True
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(ctr2 = 0; ctr2 < tp->pgnotes; ctr2++)
+			{	//For each normal note in the track
+				if(!(tp->pgnote[ctr2]->flags & EOF_PRO_GUITAR_NOTE_FLAG_TAP))
+				{	//If this isn't a note with tap status
+					highestfret = eof_pro_guitar_note_highest_fret(tp, ctr2);	//Find the highest used fret for the note
+					fhp = eof_pro_guitar_track_find_effective_fret_hand_position(tp, tp->pgnote[ctr2]->type, tp->pgnote[ctr2]->pos);	//Find if there's a fret hand position in effect for the note
+					if(highestfret && fhp && (highestfret > fhp + fretcount))
+					{	//If there is a fretted string for this note, and it is exceeds the given the defined FHP (if any) by the given amount
+						if(ctr != eof_selected_track)
+						{	//If this isn't the active track
+							eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
 							break;	//Stop processing the rest of this track
 						}
+						eof_notes_panel_print_time(tp->pgnote[ctr2]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+						snprintf(eof_notes_macro_note_exceeding_fhp, sizeof(eof_notes_macro_note_exceeding_fhp) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[ctr2]->type, time_string);	//Write a string identifying the offending note
+						dest_buffer[0] = '\0';
+						retval = 3;	//True
+						break;	//Stop processing the rest of this track
 					}
 				}
 			}
@@ -5117,6 +5237,9 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 
 	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_END_FRET"))
 	{
+		if(eof_notes_macro_pitched_slide_missing_end_fret_result)
+			return eof_notes_macro_pitched_slide_missing_end_fret_result;	//If this result was already found with the PREPROCESS_RS_SLIDE_CHECKS macro, return the cached result
+
 		eof_notes_macro_pitched_slide_missing_end_fret[0] = '\0';	//Erase this string
 		if(!eof_music_paused)
 			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
@@ -5509,52 +5632,55 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 	{	//If the macro is this string
 		unsigned long target_fret;
 
+		if(!eof_read_macro_number(count_string, &target_fret))
+			return 2;		//If the fret number was not successfully parsed, cancel processing of this macro
+		if(eof_notes_macro_slide_exceeding_fret_result && (eof_notes_macro_preprocess_rs_slide_checks_target_fret == target_fret))
+			return eof_notes_macro_slide_exceeding_fret_result;	//If this result was already found with the PREPROCESS_RS_SLIDE_CHECKS macro, with the same parameter, return the cached result
+
 		eof_notes_macro_slide_exceeding_fret[0] = '\0';	//Erase this string
 		if(!eof_music_paused)
 			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
-		if(eof_read_macro_number(count_string, &target_fret))
-		{	//If the fret number was successfully parsed
-			for(ctr = 1; ctr < eof_song->tracks; ctr++)
-			{	//For each track in the project
-				if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-					continue;	//Skip non pro guitar tracks
-				if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
-					continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
 
-				restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
-				eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
-				tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-				for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-				{	//For each normal note in the track
-					for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
-					{	//For each string used in this track
-						if(tp->pgnote[notectr]->note & bitmask)
-						{	//If this string is used by the note
-							//Determine techniques used by this note (including applicable technotes using this string), do NOT assume a slide end fret if none is defined
-							unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
-							if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN | EOF_PRO_GUITAR_NOTE_FLAG_UNPITCH_SLIDE))
-							{	//If the note uses slide technique on this string
-								if(((tech.slideto > 0) && (tech.slideto > target_fret)) || ((tech.unpitchedslideto > 0) && (tech.unpitchedslideto > target_fret)))
-								{	//If a pitched or unpitched slide goes above the target fret
-									if(ctr != eof_selected_track)
-									{	//If this isn't the active track
-										eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
-										notectr = tp->pgnotes;	//Set a condition to break from note loop
-										break;	//Break from string loop
-									}
-									eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-									snprintf(eof_notes_macro_slide_exceeding_fret, sizeof(eof_notes_macro_slide_exceeding_fret) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
-									dest_buffer[0] = '\0';
-									retval = 3;	//True
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
+			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+			{	//For each normal note in the track
+				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
+				{	//For each string used in this track
+					if(tp->pgnote[notectr]->note & bitmask)
+					{	//If this string is used by the note
+						//Determine techniques used by this note (including applicable technotes using this string), do NOT assume a slide end fret if none is defined
+						unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
+						if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN | EOF_PRO_GUITAR_NOTE_FLAG_UNPITCH_SLIDE))
+						{	//If the note uses slide technique on this string
+							if(((tech.slideto > 0) && (tech.slideto > target_fret)) || ((tech.unpitchedslideto > 0) && (tech.unpitchedslideto > target_fret)))
+							{	//If a pitched or unpitched slide goes above the target fret
+								if(ctr != eof_selected_track)
+								{	//If this isn't the active track
+									eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
 									notectr = tp->pgnotes;	//Set a condition to break from note loop
 									break;	//Break from string loop
 								}
+								eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+								snprintf(eof_notes_macro_slide_exceeding_fret, sizeof(eof_notes_macro_slide_exceeding_fret) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+								dest_buffer[0] = '\0';
+								retval = 3;	//True
+								notectr = tp->pgnotes;	//Set a condition to break from note loop
+								break;	//Break from string loop
 							}
 						}
 					}
 				}
-				eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
 			}
+			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
 		}
 
 		return retval;
@@ -5820,7 +5946,7 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Open note has defined fingering");
 									break;
 								case -2:
-									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Defined fingering contradicts FHP");
+									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Defined fretting/fingering contradicts FHP");
 									break;
 								case -3:
 									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Contradicts handshape (uses string outside base)");
@@ -6619,6 +6745,7 @@ void eof_render_text_panel(EOF_TEXT_PANEL *panel, int opaque)
 
 	//Initialize cached lookup results
 	eof_notes_macro_note_subceeding_fhp_result = eof_notes_macro_note_exceeding_fhp_result = 0;
+	eof_notes_macro_slide_exceeding_fret_result = eof_notes_macro_pitched_slide_missing_end_fret_result = eof_notes_macro_pitched_slide_missing_linknext_result = 0;
 
 	if((eof_log_level > 2) && !panel->logged)
 	{	//If exhaustive logging is enabled and this panel hasn't been logged since it was loaded

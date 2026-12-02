@@ -8,8 +8,12 @@ Rocksmith Panel (%TEXT_FILE%)
 
 %IF_CHART_HAS_ANY_NOTES%%!IF_TEMPO_MAP_LOCKED%%DISPLAY_ALERT%Tempo map is unlocked.%ENDIF%%!IF_CLICK_AND_DRAG_DISABLED%%DISPLAY_ALERT% Click and drag is enabled.
 
-;Pre-process combined checks to reduce duplicated processing, with a parameter to check non tap notes exceeding the FHP by 8 frets
+;Pre-process combined FHP checks to reduce duplicated processing, with a parameter to check non tap notes exceeding the FHP by 8 frets
 %PREPROCESS_RS_FHP_CHECKS_8%
+
+;Pre-process combined slide checks to reduce duplicated processing, with a parameter to check for slides exceeding fret 24 to reflect the limit for RS2
+;The subsequent check for RS1's fret limit of 22 will cause the IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_# macro logic to run from scratch if RS1 export is enabled
+%PREPROCESS_RS_SLIDE_CHECKS_24%
 
 ;Tempo checks
 %IF_ANY_TEMPO_SUBCEEDS_40%%DISPLAY_ERROR%At least one tempo change is less than 40BPM:%NEWLINE%%FIRST_BEAT_SUBCEEDING_TEMPO%
@@ -70,8 +74,8 @@ Rocksmith Panel (%TEXT_FILE%)
 %IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_END_FRET%%DISPLAY_WARNING%One or more pitched slides don't define slide end:%NEWLINE%%RS_FIRST_PITCHED_SLIDE_LACKING_END_FRET%
 %IF_ACTIVE_TRACK_RS_ANY_BENDS_LACK_STRENGTH_DEFINITION%%DISPLAY_WARNING%One or more bend notes don't define strength:%NEWLINE%%RS_FIRST_BEND_LACKING_STRENGTH_DEFINITION%
 %IF_ACTIVE_TRACK_RS_ANY_OPEN_NOTES_BEND%%DISPLAY_WARNING%One or more open notes are defined as bends:%NEWLINE%%RS_FIRST_OPEN_NOTE_WITH_BEND%
+%IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_24%%DISPLAY_ERROR%At least one slide exceeds RS2's limit of fret 24%NEWLINE%%RS_FIRST_SLIDE_EXCEEDING_FRET%
 %IF_RS1_EXPORT_ENABLED%%IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_22%%DISPLAY_ERROR%At least one slide exceeds RS1's limit of fret 22%NEWLINE%%RS_FIRST_SLIDE_EXCEEDING_FRET%
-%IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_24%%DISPLAY_ERROR%At least one slide exceeds RS2's limit of fret 22%NEWLINE%%RS_FIRST_SLIDE_EXCEEDING_FRET%
 %IF_RS_BASS_TRACK_STRING_COUNT_EXCEEDED%%DISPLAY_WARNING%Rocksmith doesn't support bass with > 4 strings.%NEWLINE%Configure this track as another arrangement type%NEWLINE%and lower its tuning in DLC Builder.
 %!IF_RS_TRACK_HAS_DYNAMIC_DIFFICULTY%%DISPLAY_WARNING%The active track doesn't have dynamic difficulty.%NEWLINE%This may cause issues with DLCB's DD generation.
 
