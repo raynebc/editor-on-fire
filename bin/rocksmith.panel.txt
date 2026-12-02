@@ -15,6 +15,9 @@ Rocksmith Panel (%TEXT_FILE%)
 ;The subsequent check for RS1's fret limit of 22 will cause the IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_# macro logic to run from scratch if RS1 export is enabled
 %PREPROCESS_RS_SLIDE_CHECKS_24%
 
+;Pre-process combined bend and missing sustain checks to reduce duplicated processing
+%PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS%
+
 ;Tempo checks
 %IF_ANY_TEMPO_SUBCEEDS_40%%DISPLAY_ERROR%At least one tempo change is less than 40BPM:%NEWLINE%%FIRST_BEAT_SUBCEEDING_TEMPO%
 %IF_ANY_TEMPO_EXCEEDS_300%%DISPLAY_ERROR%At least one tempo change is more than 300BPM:%NEWLINE%%FIRST_BEAT_EXCEEDING_TEMPO%

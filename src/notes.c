@@ -68,6 +68,8 @@ unsigned long eof_notes_macro_preprocess_rs_fhp_checks_target_fret = 0;	//Store 
 int eof_notes_macro_slide_exceeding_fret_result = 0, eof_notes_macro_pitched_slide_missing_end_fret_result = 0, eof_notes_macro_pitched_slide_missing_linknext_result = 0;	//Allow the results of the IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_#, IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_END_FRET and IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_LINKNEXT macros to be processed together in a combined loop by PREPROCESS_RS_SLIDE_CHECKS_ for reduced overhead
 unsigned long eof_notes_macro_preprocess_rs_slide_checks_target_fret = 0;	//Store the parameter to PREPROCESS_RS_SLIDE_CHECKS_# so if the IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_# macro is used with a different value, it can be processed again (ie. RS1 limit check versus RS2 limit check)
 
+int eof_notes_macro_bend_missing_strength_result = 0, eof_notes_macro_open_note_bend_result = 0, eof_notes_macro_technique_missing_sustain_result = 0;	//Allow the results of the IF_ACTIVE_TRACK_RS_ANY_BENDS_LACK_STRENGTH_DEFINITION, IF_ACTIVE_TRACK_RS_ANY_OPEN_NOTES_BEND and IF_ACTIVE_TRACK_RS_ANY_TECHNIQUES_MISSING_SUSTAIN macros to be processed together in a combined loop by PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS for reduced overhead
+
 EOF_TEXT_PANEL *eof_create_text_panel(char *filename, int builtin)
 {
 	EOF_TEXT_PANEL *panel;
@@ -442,7 +444,7 @@ int eof_expand_notes_window_text(char *src_buffer, char *dest_buffer, unsigned l
 
 int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel)
 {
-	unsigned long tracknum, tracksize, ctr, ctr2, bitmask, pixelcount, count = 0, totalnotecount = 0;
+	unsigned long tracknum, tracksize, ctr, ctr2, bitmask, pixelcount, count = 0, totalnotecount = 0, notectr, stringnum;
 	EOF_PHRASE_SECTION *phraseptr;
 	char album_art_filename[1024], time_string[15] = {0};
 	char *count_string, *color_string, *gem_string, *status_string;
@@ -451,6 +453,7 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	double percent;
 	unsigned long min = 0, sec, ms;
 	EOF_RS_TECHNIQUES tech = {0};
+	unsigned char restore_tech_view;
 
 	if(!macro || !dest_buffer || (dest_buffer_size < 1) || !panel)
 		return 0;	//Invalid parameters
@@ -918,8 +921,8 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	count_string = strcasestr_spec(macro, "PREPROCESS_RS_SLIDE_CHECKS_");	//Get a pointer to the text that would be the fret number
 	if(count_string)
 	{	//If the macro is this string
-		unsigned long target_fret, notectr, stringnum;
-		unsigned char exceed_check_complete = 0, end_fret_check_complete = 0, linknext_check_complete = 0, restore_tech_view;
+		unsigned long target_fret;
+		unsigned char exceed_check_complete = 0, end_fret_check_complete = 0, linknext_check_complete = 0;
 
 		if(!eof_music_paused)
 			return 1;	//If the chart is not paused, cancel processing of this processing intensive macro
@@ -950,7 +953,7 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 						//Determine techniques used by this note (including applicable technotes using this string), do NOT assume a slide end fret if none is defined
 						unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
 
-						//Perform the exceed check if it's incomplete, cache the techniques applied to this string
+						//Perform the exceed check if it's incomplete
 						if(!exceed_check_complete || (ctr != eof_selected_track))
 						{	//If the IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_# check isn't completed (or no inactive track has triggered the check conditions)
 							if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN | EOF_PRO_GUITAR_NOTE_FLAG_UNPITCH_SLIDE))
@@ -971,7 +974,7 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 							}
 						}
 
-						//Perform the end fret check if it's incomplete, cache the techniques applied to this string
+						//Perform the end fret check if it's incomplete
 						if(!end_fret_check_complete || (ctr != eof_selected_track))
 						{	//If the IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_END_FRET check isn't completed (or no inactive track has triggered the check conditions)
 							if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN))
@@ -1012,12 +1015,127 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 					}
 
 					if((ctr == eof_selected_track) && exceed_check_complete && end_fret_check_complete && linknext_check_complete)
-						break;	//If all checks were completed for the active track, stop processing the rest of this track
+						break;	//If all checks were completed for the active track, stop processing the rest of the strings for this note
 				}//For each string used in this track
 
+				if((ctr == eof_selected_track) && exceed_check_complete && end_fret_check_complete && linknext_check_complete)
+					break;	//If all checks were completed for the active track, stop processing the rest of the notes for this track
 				if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
 					break;	//If any Rocksmith errors have just been found for inactive tracks, and this isn't the active track, stop processing this track
 			}//For each normal note in the track
+			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
+		}
+
+		dest_buffer[0] = '\0';
+		return 1;
+	}
+
+	//Process the IF_ACTIVE_TRACK_RS_ANY_BENDS_LACK_STRENGTH_DEFINITION, IF_ACTIVE_TRACK_RS_ANY_OPEN_NOTES_BEND and IF_ACTIVE_TRACK_RS_ANY_TECHNIQUES_MISSING_SUSTAIN macros together in a combined loop to reduce overhead
+	if(!ustricmp(macro, "PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS"))
+	{
+		unsigned char bend_strength_check_complete = 0, open_bend_check_complete = 0, sustain_check_complete = 0;
+
+		eof_notes_macro_bend_missing_strength_result = eof_notes_macro_open_note_bend_result = eof_notes_macro_technique_missing_sustain_result = 2;	//Unless found otherwise, all test results will be presumed false
+		eof_notes_macro_bend_missing_strength[0] = '\0';	//Erase these strings
+		eof_notes_macro_open_note_bend[0] = '\0';
+		eof_notes_macro_technique_missing_sustain[0] = '\0';
+		if(!eof_music_paused)
+			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
+			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+			{	//For each normal note in the track
+				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
+				{	//For each string used in this track
+					if(tp->pgnote[notectr]->note & bitmask)
+					{	//If this string is used by the note
+						//Determine techniques used by this note (including applicable technotes using this string)
+						unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
+
+						//Perform the bend strength check if it's incomplete
+						if(!bend_strength_check_complete || (ctr != eof_selected_track))
+						{	//If the IF_ACTIVE_TRACK_RS_ANY_BENDS_LACK_STRENGTH_DEFINITION check isn't completed (or no inactive track has triggered the check conditions)
+							if(tp->pgnote[notectr]->frets[stringnum])
+							{	//If the string is not an open note
+								if(retflags & EOF_PRO_GUITAR_NOTE_FLAG_BEND)
+								{	//If the note uses bend technique on this string
+									if((tech.bend == 0) && (tech.bend_defined == 0))
+									{	//If no bend strength is actually defined (allowing for a bend strength of zero having been defined)
+										if(ctr != eof_selected_track)
+										{	//If this isn't the active track
+											eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+											notectr = tp->pgnotes;	//Set a condition to break from note loop
+											break;	//Break from string loop
+										}
+										eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+										snprintf(eof_notes_macro_bend_missing_strength, sizeof(eof_notes_macro_bend_missing_strength) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+										bend_strength_check_complete = 1;
+										eof_notes_macro_bend_missing_strength_result = 3;	//True
+									}
+								}
+							}
+						}
+
+						//Perform the open bend check if it's incomplete
+						if(!open_bend_check_complete || (ctr != eof_selected_track))
+						{	//If the IF_ACTIVE_TRACK_RS_ANY_OPEN_NOTES_BEND check isn't completed (or no inactive track has triggered the check conditions)
+							if(tp->pgnote[notectr]->frets[stringnum] == 0)
+							{	//If the string is an open note
+								if(retflags & EOF_PRO_GUITAR_NOTE_FLAG_BEND)
+								{	//If the note uses bend technique on this string
+									if(ctr != eof_selected_track)
+									{	//If this isn't the active track
+										eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+										notectr = tp->pgnotes;	//Set a condition to break from note loop
+										break;	//Break from string loop
+									}
+									eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+									snprintf(eof_notes_macro_open_note_bend, sizeof(eof_notes_macro_open_note_bend) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+									open_bend_check_complete = 1;
+									eof_notes_macro_open_note_bend_result = 3;	//True
+								}
+							}
+						}
+
+						//Perform the notes with technique missing sustain check if it's incomplete
+						if(!sustain_check_complete || (ctr != eof_selected_track))
+						{	//If the IF_ACTIVE_TRACK_RS_ANY_TECHNIQUES_MISSING_SUSTAIN check isn't completed (or no inactive track has triggered the check conditions)
+							if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_BEND | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN | EOF_PRO_GUITAR_NOTE_FLAG_UNPITCH_SLIDE | EOF_PRO_GUITAR_NOTE_FLAG_VIBRATO | EOF_NOTE_FLAG_IS_TREMOLO))
+							{	//If this string uses any techniques that require sustain
+								if(tech.length < 5)
+								{	//If the gem for this string would export without at least 5ms of sustain (any amount of sustain less than 5ms was considered as likely to be mis-read by the game's pitch detection)
+									if(ctr != eof_selected_track)
+									{	//If this isn't the active track
+										eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+										notectr = tp->pgnotes;	//Set a condition to break from note loop
+										break;	//Break from string loop
+									}
+									eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+									snprintf(eof_notes_macro_technique_missing_sustain, sizeof(eof_notes_macro_technique_missing_sustain) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+									sustain_check_complete = 1;
+									eof_notes_macro_technique_missing_sustain_result = 3;	//True
+								}
+							}
+						}
+					}
+
+					if((ctr == eof_selected_track) && bend_strength_check_complete && open_bend_check_complete && sustain_check_complete)
+						break;	//If all checks were completed for the active track, stop processing the rest of the strings for this note
+				}//For each string used in this track
+
+				if((ctr == eof_selected_track) && bend_strength_check_complete && open_bend_check_complete && sustain_check_complete)
+					break;	//If all checks were completed for the active track, stop processing the rest of the notes for this track
+				if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+					break;	//If any Rocksmith errors have just been found for inactive tracks, and this isn't the active track, stop processing this track
+			}
 			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
 		}
 
@@ -5290,6 +5408,9 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 
 	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_BENDS_LACK_STRENGTH_DEFINITION"))
 	{
+		if(eof_notes_macro_bend_missing_strength_result)
+			return eof_notes_macro_bend_missing_strength_result;	//If this result was already found with the PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS macro, with the same parameter, return the cached result
+
 		eof_notes_macro_bend_missing_strength[0] = '\0';	//Erase this string
 		if(!eof_music_paused)
 			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
@@ -5343,6 +5464,9 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 
 	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_OPEN_NOTES_BEND"))
 	{
+		if(eof_notes_macro_open_note_bend_result)
+			return eof_notes_macro_open_note_bend_result;	//If this result was already found with the PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS macro, with the same parameter, return the cached result
+
 		eof_notes_macro_open_note_bend[0] = '\0';	//Erase this string
 		if(!eof_music_paused)
 			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
@@ -5822,6 +5946,9 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 
 	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_TECHNIQUES_MISSING_SUSTAIN"))
 	{	//If the macro is this string
+		if(eof_notes_macro_technique_missing_sustain_result)
+			return eof_notes_macro_technique_missing_sustain_result;	//If this result was already found with the PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS macro, with the same parameter, return the cached result
+
 		eof_notes_macro_technique_missing_sustain[0] = '\0';	//Erase this string
 		if(!eof_music_paused)
 			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
