@@ -832,7 +832,7 @@ int eof_menu_section_mark(unsigned long section_type);
 	//Performs the logic to mark/re-mark sections that is common among solo, star power, etc. sections
 void eof_enforce_midi_section_endings(int silent);
 	//Examines all sections in all tracks and for those that export to MIDI, ensures that each section ends at least 1ms after all notes beginning within the section's start and end positions
-	//This is to ensure that Clone Hero processes the section as expected
+	//This is to ensure that Clone Hero and YARG process the section as expected where within EOF, any note starting during the section (start and end timestamps being inclusive) is within the section's scope
 	//If a section would have been extended by 1ms but couldn't because it would then include a note that wasn't originally in the section, that note is highlighted
 	//If silent is zero, a dialog message is displayed to the user explaining the outcome of this function
 

@@ -2202,7 +2202,7 @@ assert(anchorlist != NULL);	//This would mean eof_add_to_tempo_list() failed
 							}
 						}//store forced HOPO marker
 
-						/* solos, star power, kick drum lanes, tremolos and trills */
+						/* solos, slider (tap), star power, kick drum lanes, tremolos and trills */
 						phraseptr = NULL;
 						if((midinote == 103) && (eof_get_num_solos(sp, picked_track) < EOF_MAX_PHRASES))
 						{	//Legacy solos are marked with note 103
@@ -2499,7 +2499,7 @@ assert(anchorlist != NULL);	//This would mean eof_add_to_tempo_list() failed
 									}
 								}
 							}
-						}/* detect forced HOPO */
+						}/* detect forced HOPO and enhanced open markers */
 
 						/* rb pro markers */
 						if(prodrums)
@@ -2569,7 +2569,7 @@ assert(anchorlist != NULL);	//This would mean eof_add_to_tempo_list() failed
 							}
 						}
 						else if((midinote == 104) && (eof_get_num_sliders(sp, picked_track) < EOF_MAX_PHRASES))
-						{	//End of a slider phrase
+						{	//End of a slider/tap phrase
 							if(eof_lookup_track_section_type(sp, picked_track, EOF_SLIDER_SECTION, &phrasecount, &phraseptr))
 							{	//If the slider phrase in progress was found
 								phraseptr[*phrasecount].end_pos = event_realtime;	//Update the end position of the phrase entry that was written to when the note on event was processed

@@ -6128,7 +6128,9 @@ int eof_rs_export_common(EOF_SONG * sp, unsigned long track, PACKFILE *fp, unsig
 	unsigned long *sectionlist = NULL, sectionlistsize, ctr, ctr2, numsections;
 	char end_phrase_found = 0;	//Will track if there was a manually defined END phrase
 	char buffer[200] = {0}, buffer2[50] = {0};
-	unsigned long endbeat;		//This will indicate the first beat after the exported track's last note
+	unsigned long endbeat;		//This will indicate the first beat after the exported track's last note/handshape
+	EOF_PHRASE_SECTION *phraseptr;
+	unsigned long targetpos;	//The position to consider the end of the arrangement (ie. end of last note or last populated handshape)
 
 	if(!sp || !fp || !track || (track >= sp->tracks) || (!eof_track_is_pro_guitar_track(sp, track)) || !user_warned || !sp->beats)
 		return 0;	//Invalid parameters
@@ -6138,14 +6140,24 @@ int eof_rs_export_common(EOF_SONG * sp, unsigned long track, PACKFILE *fp, unsig
 		return 0;	//Logic error:  Empty track
 
 	//Check if an END phrase needs to be added
-	endbeat = eof_get_beat(sp, tp->note[tp->notes - 1]->pos + tp->note[tp->notes - 1]->length);	//Find the beat containing the end of the track's last note
+	targetpos = tp->note[tp->notes - 1]->pos + tp->note[tp->notes - 1]->length;	//By default, consider the end position of the last note the end position
+	phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_ARPEGGIO_SECTION, targetpos);	//See if there is a handshape in effect at that position
+	if(phraseptr && (phraseptr->flags & EOF_RS_ARP_HANDSHAPE))
+	{	//If there is a handshape in effect at the end of the last note
+		if(phraseptr->end_pos > targetpos)
+		{	//If the handshape ends further into the chart
+			targetpos = phraseptr->end_pos;	//That is a better place for an END phrase to be added
+		}
+	}
+	endbeat = eof_get_beat(sp, targetpos);	//Find the beat containing the end of the track's last note/handshape
+
 	if(!eof_beat_num_valid(sp, endbeat) || (endbeat + 1 >= sp->beats))
-	{	//If the beat couldn't be found, or the extreme last beat in the track has the last note
+	{	//If the beat couldn't be found, or the extreme last beat in the track has the last note/handshape
 		endbeat = sp->beats - 1;	//Set this to the last beat
 	}
 	else
 	{
-		endbeat++;	//Otherwise set it to the first beat that follows the end of the last note
+		endbeat++;	//Otherwise set it to the first beat that follows the end of the last note/handshape
 	}
 	eof_process_beat_statistics(sp, track);	//Cache section name information into the beat structures (from the perspective of the specified track)
 	if(!eof_song_contains_event(sp, "COUNT", track, EOF_EVENT_FLAG_RS_PHRASE, 2))

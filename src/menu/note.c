@@ -956,6 +956,7 @@ MENU eof_note_move_menu[] =
 {
 	{"&Start pos to seek pos\tALT+Left arrow", eof_menu_note_move_note_start, NULL, 0, NULL},
 	{"&End pos to seek pos\tALT+Right arrow", eof_menu_note_move_note_end, NULL, 0, NULL},
+	{"&Note to seek pos\tALT+Down arrow", eof_menu_note_move_note_pos, NULL, 0, NULL},
 	{NULL, NULL, NULL, 0, NULL}
 };
 
@@ -1243,21 +1244,29 @@ void eof_prepare_note_menu(void)
 			/* Note>Move */
 			selected_startpos = eof_get_note_pos(eof_song, eof_selected_track, eof_selection.current);
 			selected_endpos = selected_startpos + eof_get_note_length(eof_song, eof_selected_track, eof_selection.current);
-			if(EOF_SEEK_POS < selected_endpos)
-			{	//If the seek position is before the selected note's current end position
+			if((EOF_SEEK_POS < selected_endpos) && (vselected == 1))
+			{	//If the seek position is before the selected note's current end position, and only one note is selected
 				eof_note_move_menu[0].flags = 0;		//Note>Move>Start pos to seek pos
 			}
 			else
 			{
 				eof_note_move_menu[0].flags = D_DISABLED;
 			}
-			if(EOF_SEEK_POS > selected_startpos)
-			{	//If the seek position is after the selected note's current start position
+			if((EOF_SEEK_POS > selected_startpos) && (vselected == 1))
+			{	//If the seek position is after the selected note's current start position, and only one note is selected
 				eof_note_move_menu[1].flags = 0;		//Note>Move>End pos to seek pos
 			}
 			else
 			{
 				eof_note_move_menu[1].flags = D_DISABLED;
+			}
+			if((EOF_SEEK_POS != selected_startpos) && (vselected == 1))
+			{	//If the seek position is not at the selected note's current start position, and only one note is selected
+				eof_note_move_menu[2].flags = 0;		//Note>Move>Note to seek pos
+			}
+			else
+			{
+				eof_note_move_menu[2].flags = D_DISABLED;
 			}
 		}//ONE OR MORE NOTES/LYRICS SELECTED
 		else
@@ -13382,6 +13391,31 @@ int eof_menu_note_move_note_end(void)
 	{	//If the seek position is after the selected note's current start position
 		eof_prepare_undo(EOF_UNDO_TYPE_NONE);
 		eof_set_note_length(eof_song, eof_selected_track, eof_selection.current, EOF_SEEK_POS - eof_get_note_pos(eof_song, eof_selected_track, eof_selection.current));	//Change the note's curent length so it ends at the seek position
+	}
+
+	if(note_selection_updated)
+	{	//If the note selection was originally empty and was dynamically updated
+		(void) eof_menu_edit_deselect_all();	//Clear the note selection
+	}
+
+	eof_close_menu = 1;				//Force the main menu to close, as this function had a tendency to get hung in the menu logic when activated by keyboard
+	return D_O_K;
+}
+
+int eof_menu_note_move_note_pos(void)
+{
+	int note_selection_updated;
+
+	note_selection_updated = eof_update_implied_note_selection();	//If no notes are selected, take start/end selection and Feedback input mode into account
+	if((eof_count_selected_and_unselected_notes(NULL) != 1) || (eof_selection.current >= eof_get_track_size(eof_song, eof_selected_track)))
+	{	//If there isn't exactly one note selected in the active track difficulty, or the selected note is otherwise invalid
+		return 1;
+	}
+
+	if(EOF_SEEK_POS != eof_get_note_pos(eof_song, eof_selected_track, eof_selection.current))
+	{	//If the seek position is not already at the selected note's position
+		eof_prepare_undo(EOF_UNDO_TYPE_NONE);
+		eof_set_note_pos(eof_song, eof_selected_track, eof_selection.current, EOF_SEEK_POS);	//Change the note's start position to the seek position
 	}
 
 	if(note_selection_updated)

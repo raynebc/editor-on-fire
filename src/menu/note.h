@@ -650,9 +650,11 @@ int eof_menu_note_split_lyric_line_after_selected(void);
 	//For each selected lyric, splits/ends the lyric line containing the lyric at the lyric's end position
 
 int eof_menu_note_move_note_start(void);
-	//If a single note/lyric is selected, and the seek position is before its end position, changes its start position to the seek position
+	//If a single note/lyric is selected, and the seek position is before its end position, changes its start position to the seek position, retaining the original end timestamp
 int eof_menu_note_move_note_end(void);
-	//If a single note/lyric is selected, and the seek position is after its start position, changes its end position to the seek position
+	//If a single note/lyric is selected, and the seek position is after its start position, changes its end position to the seek position, retaining the original start timestamp
+int eof_menu_note_move_note_pos(void);
+	//If a single note/lyric is selected, and the seek position is not at its current position, moves it to the seek position, retaining the original length
 
 int eof_menu_note_lyric_line_repair_timing(void);
 	//For each lyric line for which at least one of its lyrics (whether it starts outside of all lyric lines but ends inside one, or begins inside one) are selected,

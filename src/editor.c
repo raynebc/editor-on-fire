@@ -1525,8 +1525,8 @@ if(KEY_EITHER_ALT && (eof_key_code == KEY_V))
 		if(eof_tab_released)
 		{	//Only process one Tab shortcut per press and release of the Tab key
 			if(KEY_EITHER_CTRL)
-			{	//Track numbering begins at 1 instead of 0
-				unsigned long original_track = eof_selected_track;
+			{	//CTRL is held
+				unsigned long original_track = eof_selected_track;	//Track numbering begins at 1 instead of 0
 
 				if(KEY_EITHER_SHIFT)
 				{	//Shift track back 1 number
@@ -1571,11 +1571,11 @@ if(KEY_EITHER_ALT && (eof_key_code == KEY_V))
 				}
 			}
 			else
-			{
+			{	//CTRL is not held
 				unsigned char eof_note_type_max = eof_set_active_difficulty(eof_note_type);	//Determine the number of usable difficulties in the active track
 
 				if(KEY_EITHER_SHIFT)
-				{
+				{	//Shift difficulty back 1 number
 					eof_shift_used = 1;	//Track that the SHIFT key was used
 					if(eof_note_type == 0)
 					{	//Wrap around
@@ -1587,7 +1587,7 @@ if(KEY_EITHER_ALT && (eof_key_code == KEY_V))
 					}
 				}
 				else
-				{
+				{	//Shift difficulty forward 1 number
 					if(eof_note_type >= eof_note_type_max)
 					{	//Wrap around
 						eof_note_type = 0;
@@ -1992,94 +1992,103 @@ if(KEY_EITHER_ALT && (eof_key_code == KEY_V))
 	/* seek backward one grid snap (Down, Feedback input method, normal seek controls) */
 	/* seek backward (Down, Feedback style seek direction controls) */
 	/* pitched transpose down (SHIFT+Down in a pro guitar track, non Feedback input modes) */
+	/* move note position (ALT+Down arrow) */
 	if(key[KEY_DOWN])
 	{
-		if(KEY_EITHER_SHIFT)
-		{	//SHIFT is held
-			if(eof_vocals_selected)
-			{	//The vocal track is active
-				if(KEY_EITHER_CTRL)
-				{	//Both CTRL and SHIFT are held
-					eof_shift_used = 1;	//Track that the SHIFT key was used
-					eof_vocals_offset -= 12;
-				}
-				else if(eof_input_mode != EOF_INPUT_FEEDBACK)
-				{	//Only SHIFT is held, a non feedback input mode is in use
-					eof_shift_used = 1;	//Track that the SHIFT key was used
-					eof_vocals_offset--;
-				}
-				else if(eof_music_paused && !eof_music_catalog_playback)
-				{	//Only SHIFT is held, the chart is paused and feedback input mode is in use
-					(void) eof_menu_song_seek_previous_grid_snap();
-				}
-				if(eof_vocals_offset < EOF_LYRIC_PITCH_MIN)
-				{
-					eof_vocals_offset = EOF_LYRIC_PITCH_MIN;
-				}
-			}
-			else
-			{	//A non vocal track is active
-				if(KEY_EITHER_CTRL)
-				{	//Both CTRL and SHIFT are held
-					char format = eof_song->track[eof_selected_track]->track_format;	//Remember what format this track is
-					eof_shift_used = 1;	//Track that the SHIFT key was used
-					do{	//Cycle track backward until one of the same format is reached
-						if(eof_selected_track > EOF_TRACKS_MIN)
-						{	//If this isn't the first usable track in the project
-							eof_selected_track--;
-						}
-						else
-						{
-							eof_selected_track = EOF_TRACKS_MAX - 1;	//Otherwise wrap around to the last usable track
-						}
-					}while(eof_song->track[eof_selected_track]->track_format != format);
-					(void) eof_menu_track_selected_track_number(eof_selected_track, 1);	//Set the track
-					eof_mix_find_claps();		//Update sound cues
-				}
-				else if(eof_input_mode != EOF_INPUT_FEEDBACK)
-				{	//Only SHIFT is held, a non feedback input mode is in use
-					if(eof_track_is_pro_guitar_track(eof_song, eof_selected_track))
-					{
+		if(KEY_EITHER_ALT)
+		{
+			(void) eof_menu_note_move_note_pos();
+			eof_use_key();
+		}
+		else
+		{
+			if(KEY_EITHER_SHIFT)
+			{	//SHIFT is held
+				if(eof_vocals_selected)
+				{	//The vocal track is active
+					if(KEY_EITHER_CTRL)
+					{	//Both CTRL and SHIFT are held
 						eof_shift_used = 1;	//Track that the SHIFT key was used
-						(void) eof_menu_note_pitched_transpose_down();
+						eof_vocals_offset -= 12;
+					}
+					else if(eof_input_mode != EOF_INPUT_FEEDBACK)
+					{	//Only SHIFT is held, a non feedback input mode is in use
+						eof_shift_used = 1;	//Track that the SHIFT key was used
+						eof_vocals_offset--;
+					}
+					else if(eof_music_paused && !eof_music_catalog_playback)
+					{	//Only SHIFT is held, the chart is paused and feedback input mode is in use
+						(void) eof_menu_song_seek_previous_grid_snap();
+					}
+					if(eof_vocals_offset < EOF_LYRIC_PITCH_MIN)
+					{
+						eof_vocals_offset = EOF_LYRIC_PITCH_MIN;
 					}
 				}
-				else if(eof_music_paused && !eof_music_catalog_playback)
-				{	//Only SHIFT is held, the chart is paused and feedback input mode is in use
-					eof_shift_used = 1;	//Track that the SHIFT key was used
-					(void) eof_menu_song_seek_previous_grid_snap();
+				else
+				{	//A non vocal track is active
+					if(KEY_EITHER_CTRL)
+					{	//Both CTRL and SHIFT are held
+						char format = eof_song->track[eof_selected_track]->track_format;	//Remember what format this track is
+						eof_shift_used = 1;	//Track that the SHIFT key was used
+						do{	//Cycle track backward until one of the same format is reached
+							if(eof_selected_track > EOF_TRACKS_MIN)
+							{	//If this isn't the first usable track in the project
+								eof_selected_track--;
+							}
+							else
+							{
+								eof_selected_track = EOF_TRACKS_MAX - 1;	//Otherwise wrap around to the last usable track
+							}
+						}while(eof_song->track[eof_selected_track]->track_format != format);
+						(void) eof_menu_track_selected_track_number(eof_selected_track, 1);	//Set the track
+						eof_mix_find_claps();		//Update sound cues
+					}
+					else if(eof_input_mode != EOF_INPUT_FEEDBACK)
+					{	//Only SHIFT is held, a non feedback input mode is in use
+						if(eof_track_is_pro_guitar_track(eof_song, eof_selected_track))
+						{
+							eof_shift_used = 1;	//Track that the SHIFT key was used
+							(void) eof_menu_note_pitched_transpose_down();
+						}
+					}
+					else if(eof_music_paused && !eof_music_catalog_playback)
+					{	//Only SHIFT is held, the chart is paused and feedback input mode is in use
+						eof_shift_used = 1;	//Track that the SHIFT key was used
+						(void) eof_menu_song_seek_previous_grid_snap();
+					}
 				}
 			}
-		}
-		else if(eof_music_paused && !eof_music_catalog_playback)
-		{	//Shift is not held and chart is paused
-			if(KEY_EITHER_CTRL)
-			{
-				if(eof_vocals_selected)
-				{	/* transpose down octave */
-					(void) eof_menu_note_transpose_down_octave();	//Move down 12 pitches at once, performing a single undo beforehand
-				}
-				else if(eof_track_is_pro_guitar_track(eof_song, eof_selected_track))
-				{	/* toggle slide down */
-					(void) eof_menu_note_toggle_slide_down();
-				}
-			}
-			else
-			{	//Neither SHIFT nor CTRL are held
-				if(eof_input_mode == EOF_INPUT_FEEDBACK)
+			else if(eof_music_paused && !eof_music_catalog_playback)
+			{	//Shift is not held and chart is paused
+				if(KEY_EITHER_CTRL)
 				{
-					(void) eof_menu_song_seek_previous_grid_snap();
+					if(eof_vocals_selected)
+					{	/* transpose down octave */
+						(void) eof_menu_note_transpose_down_octave();	//Move down 12 pitches at once, performing a single undo beforehand
+					}
+					else if(eof_track_is_pro_guitar_track(eof_song, eof_selected_track))
+					{	/* toggle slide down */
+						(void) eof_menu_note_toggle_slide_down();
+					}
 				}
 				else
-				{
-					(void) eof_menu_note_transpose_down();
+				{	//Neither SHIFT nor CTRL are held
+					if(eof_input_mode == EOF_INPUT_FEEDBACK)
+					{
+						(void) eof_menu_song_seek_previous_grid_snap();
+					}
+					else
+					{
+						(void) eof_menu_note_transpose_down();
+					}
 				}
-			}
-			if(eof_vocals_selected && eof_mix_vocal_tones_enabled && (eof_selection.current < eof_song->vocal_track[tracknum]->lyrics) && (eof_song->vocal_track[tracknum]->lyric[eof_selection.current]->note != EOF_LYRIC_PERCUSSION))
-			{	//The down arrow key transposes the selected lyric, and should trigger the vocal tones cue
-				if(eof_input_mode != EOF_INPUT_FEEDBACK)
-				{	//Except for Feedback input mode, which performs a seeks instead of a transpose
-					eof_mix_play_note(eof_song->vocal_track[tracknum]->lyric[eof_selection.current]->note);
+				if(eof_vocals_selected && eof_mix_vocal_tones_enabled && (eof_selection.current < eof_song->vocal_track[tracknum]->lyrics) && (eof_song->vocal_track[tracknum]->lyric[eof_selection.current]->note != EOF_LYRIC_PERCUSSION))
+				{	//The down arrow key transposes the selected lyric, and should trigger the vocal tones cue
+					if(eof_input_mode != EOF_INPUT_FEEDBACK)
+					{	//Except for Feedback input mode, which performs a seeks instead of a transpose
+						eof_mix_play_note(eof_song->vocal_track[tracknum]->lyric[eof_selection.current]->note);
+					}
 				}
 			}
 		}
@@ -8513,7 +8522,7 @@ void eof_feedback_input_mode_update_selected_beat(void)
 
 unsigned char eof_set_active_difficulty(unsigned char diff)
 {
-	unsigned char eof_note_type_max = EOF_NOTE_AMAZING;	//By default, assume this track has 4 usable difficulties
+	unsigned char eof_note_type_max = EOF_NOTE_SPECIAL;	//By default, assume this track has 4 usable difficulties plus the BRE big rock ending difficulty for Rock Band authoring
 
 	if(eof_song->track[eof_selected_track]->flags & EOF_TRACK_FLAG_UNLIMITED_DIFFS)
 	{	//If this track is not limited to 5 difficulties
