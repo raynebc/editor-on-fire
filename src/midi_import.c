@@ -2565,6 +2565,13 @@ assert(anchorlist != NULL);	//This would mean eof_add_to_tempo_list() failed
 							if(eof_lookup_track_section_type(sp, picked_track, EOF_SOLO_SECTION, &phrasecount, &phraseptr))
 							{	//If the solo phrase in progress was found
 								phraseptr[*phrasecount].end_pos = event_realtime;	//Update the end position of the phrase entry that was written to when the note on event was processed
+
+								///Rock Band, Clone Hero and YARG don't include a note ending at a solo phrase's position as being in the phrase's scope
+								if(phraseptr[*phrasecount].end_pos)
+									phraseptr[*phrasecount].end_pos--;	//Shorten it by 1ms if possible so EOF won't mark a note at the phrase's end position as having star power
+								if(phraseptr[*phrasecount].end_pos)
+									phraseptr[*phrasecount].end_pos--;	//Shorten it by 1ms further to allow for edge cases where a very slow tempo would round back up and undo this logic
+
 								(*phrasecount)++;	//Increment the phrase count
 							}
 						}
@@ -2573,6 +2580,13 @@ assert(anchorlist != NULL);	//This would mean eof_add_to_tempo_list() failed
 							if(eof_lookup_track_section_type(sp, picked_track, EOF_SLIDER_SECTION, &phrasecount, &phraseptr))
 							{	//If the slider phrase in progress was found
 								phraseptr[*phrasecount].end_pos = event_realtime;	//Update the end position of the phrase entry that was written to when the note on event was processed
+
+								///Rock Band, Clone Hero and YARG don't include a note ending at a slider/tap phrase's position as being in the phrase's scope
+								if(phraseptr[*phrasecount].end_pos)
+									phraseptr[*phrasecount].end_pos--;	//Shorten it by 1ms if possible so EOF won't mark a note at the phrase's end position as having star power
+								if(phraseptr[*phrasecount].end_pos)
+									phraseptr[*phrasecount].end_pos--;	//Shorten it by 1ms further to allow for edge cases where a very slow tempo would round back up and undo this logic
+
 								(*phrasecount)++;	//Increment the phrase count
 							}
 						}
@@ -2581,6 +2595,13 @@ assert(anchorlist != NULL);	//This would mean eof_add_to_tempo_list() failed
 							if(eof_lookup_track_section_type(sp, picked_track, EOF_SP_SECTION, &phrasecount, &phraseptr))
 							{	//If the star power phrase in progress was found
 								phraseptr[*phrasecount].end_pos = event_realtime;	//Update the end position of the phrase entry that was written to when the note on event was processed
+
+								///Rock Band, Clone Hero and YARG don't include a note ending at a star power phrase's position as being in the phrase's scope
+								if(phraseptr[*phrasecount].end_pos)
+									phraseptr[*phrasecount].end_pos--;	//Shorten it by 1ms if possible so EOF won't mark a note at the phrase's end position as having star power
+								if(phraseptr[*phrasecount].end_pos)
+									phraseptr[*phrasecount].end_pos--;	//Shorten it by 1ms further to allow for edge cases where a very slow tempo would round back up and undo this logic
+
 								(*phrasecount)++;	//Increment the phrase count
 							}
 						}
@@ -3479,12 +3500,24 @@ assert(anchorlist != NULL);	//This would mean eof_add_to_tempo_list() failed
 						phraseptr = eof_get_solo(sp, picked_track, eof_get_num_solos(sp, picked_track));
 						phraseptr->end_pos = event_realtime;
 						eof_set_num_solos(sp, picked_track, eof_get_num_solos(sp, picked_track) + 1);
+
+						///Rock Band, Clone Hero and YARG don't include a note ending at a solo phrase's position as being in the phrase's scope
+						if(phraseptr->end_pos)
+							phraseptr->end_pos--;	//Shorten it by 1ms if possible so EOF won't mark a note at the phrase's end position as having star power
+						if(phraseptr->end_pos)
+							phraseptr->end_pos--;	//Shorten it by 1ms further to allow for edge cases where a very slow tempo would round back up and undo this logic
 					}
 					else if((midinote == 116) && (eof_get_num_star_power_paths(sp, picked_track) < EOF_MAX_PHRASES))
 					{	//End of a star power phrase
 						phraseptr = eof_get_star_power_path(sp, picked_track, eof_get_num_star_power_paths(sp, picked_track));
 						phraseptr->end_pos = event_realtime;
 						eof_set_num_star_power_paths(sp, picked_track, eof_get_num_star_power_paths(sp, picked_track) + 1);
+
+						///Rock Band, Clone Hero and YARG don't include a note ending at a star power phrase's position as being in the phrase's scope
+						if(phraseptr->end_pos)
+							phraseptr->end_pos--;	//Shorten it by 1ms if possible so EOF won't mark a note at the phrase's end position as having star power
+						if(phraseptr->end_pos)
+							phraseptr->end_pos--;	//Shorten it by 1ms further to allow for edge cases where a very slow tempo would round back up and undo this logic
 					}
 					else if((midinote == 126) && (eof_get_num_tremolos(sp, picked_track) < EOF_MAX_PHRASES))
 					{	//End of a tremolo phrase

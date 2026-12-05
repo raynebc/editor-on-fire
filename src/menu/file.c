@@ -4746,6 +4746,7 @@ int eof_save_helper(char *destfilename, char silent)
 	int drums_rock_exported = 0;
 	int err;
 	int midi_export_success = 1;
+	unsigned long beginning_selection_count, ending_selection_count;
 
 	eof_log("eof_save_helper() entered", 1);
 
@@ -4754,6 +4755,7 @@ int eof_save_helper(char *destfilename, char silent)
 
 	/* sort notes so they are in order of position */
 	eof_sort_notes(eof_song);
+	beginning_selection_count = eof_backup_note_selection();	//Attempt to retain the selection array
 	eof_fixup_notes(eof_song);
 
 	if(!silent)
@@ -5287,6 +5289,12 @@ int eof_save_helper(char *destfilename, char silent)
 	eof_show_mouse(NULL);
 	eof_cursor_visible = 1;
 	eof_pen_visible = 1;
+
+	ending_selection_count = eof_restore_note_selection();	//Attempt to restore the selection array
+	if(beginning_selection_count != ending_selection_count)
+	{
+		eof_log("\t!The number of selected notes changed during save", 1);
+	}
 
 	eof_log("\tSave completed", 1);
 

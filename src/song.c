@@ -6421,9 +6421,60 @@ void eof_set_note_roll(EOF_SONG *sp, unsigned long track, unsigned long note, un
 		eof_set_note_ghost(sp, track, note, value);		//Only the dance track has roll status, other tracks store a ghost bitmask status in this variable
 }
 
+unsigned long eof_backup_note_selection(void)
+{
+	unsigned long ctr, tflags, selected_count = 0;
+
+	if(!eof_song || !eof_selection.track)
+		return 0;	//No project open or no notes selected
+
+	for(ctr = eof_get_track_size(eof_song, eof_selection.track); ctr > 0; ctr--)
+	{	//For each note in the track that has selected notes, in reverse order
+		tflags = eof_get_note_tflags(eof_song, eof_selection.track, ctr - 1);
+		if(eof_selection.multi[ctr - 1])
+		{	//If this note is selected
+			tflags |= EOF_NOTE_TFLAG_SELECTED;	//Set this temporary flag to track this note is selected
+			selected_count++;	//Track how many notes were found to be selected
+		}
+		else
+		{	//This note is not selected
+			tflags &= ~EOF_NOTE_TFLAG_SELECTED;	//Ensure this temporary flag is cleared
+		}
+		eof_set_note_tflags(eof_song, eof_selection.track, ctr - 1, tflags);	//Update the note flags
+	}
+
+	return selected_count;
+}
+
+unsigned long eof_restore_note_selection(void)
+{
+	unsigned long ctr, tflags, selected_count = 0;
+
+	if(!eof_song || !eof_selection.track)
+		return 0;	//No project open or no notes selected
+
+	for(ctr = eof_get_track_size(eof_song, eof_selection.track); ctr > 0; ctr--)
+	{	//For each note in the track that has selected notes, in reverse order
+		tflags = eof_get_note_tflags(eof_song, eof_selection.track, ctr - 1);
+		if(tflags & EOF_NOTE_TFLAG_SELECTED)
+		{	//If this note was marked with the temporary flag to reflect that it was selected
+			eof_selection.multi[ctr - 1] = 1;
+			selected_count++;	//Track how many notes were marked as selected
+			tflags &= ~EOF_NOTE_TFLAG_SELECTED;	//Ensure this temporary flag is cleared
+			eof_set_note_tflags(eof_song, eof_selection.track, ctr - 1, tflags);	//Update the note flags
+		}
+		else
+		{	//The note was not previously marked as selected
+			eof_selection.multi[ctr - 1] = 0;
+		}
+	}
+
+	return selected_count;
+}
+
 void eof_track_sort_notes(EOF_SONG *sp, unsigned long track)
 {
-	unsigned long tracknum, tflags, ctr;
+	unsigned long tracknum;
 
  	eof_log("\teof_track_sort_notes() entered", 3);
 
@@ -6432,18 +6483,7 @@ void eof_track_sort_notes(EOF_SONG *sp, unsigned long track)
 	tracknum = sp->track[track]->tracknum;
 
 	//Preserve the note selection, which would be destroyed by note sorting, if applicable
-	if(eof_selection.track == track)
-	{	//If the track being sorted has selected notes
-		for(ctr = eof_get_track_size(sp, track); ctr > 0; ctr--)
-		{	//For each note in the track, in reverse order
-			if(eof_selection.multi[ctr - 1])
-			{	//If this note is selected
-				tflags = eof_get_note_tflags(sp, track, ctr - 1);
-				tflags |= EOF_NOTE_TFLAG_SORT;	//Set this temporary flag to track this note is selected
-				eof_set_note_tflags(sp, track, ctr - 1, tflags);	//Update the note flags
-			}
-		}
-	}
+	(void) eof_backup_note_selection();
 
 	switch(sp->track[track]->track_format)
 	{
@@ -6464,23 +6504,7 @@ void eof_track_sort_notes(EOF_SONG *sp, unsigned long track)
 	}
 
 	//Recreate the note selection if applicable
-	if(eof_selection.track == track)
-	{	//If the track being sorted has selected notes
-		for(ctr = eof_get_track_size(sp, track); ctr > 0; ctr--)
-		{	//For each note in the track, in reverse order
-			tflags = eof_get_note_tflags(sp, track, ctr - 1);
-			if(tflags & EOF_NOTE_TFLAG_SORT)
-			{	//If this note was previously marked as selected
-				eof_selection.multi[ctr - 1] = 1;	//Mark this note as selected in the selection array
-			}
-			else
-			{	//This note was not selected before the sort was performed
-				eof_selection.multi[ctr - 1] = 0;
-			}
-			tflags &= ~EOF_NOTE_TFLAG_SORT;	//Clear the temporary flag
-			eof_set_note_tflags(sp, track, ctr - 1, tflags);	//Restore the note's original flags
-		}
-	}
+	(void) eof_restore_note_selection();
 }
 
 void eof_track_fixup_notes(EOF_SONG *sp, unsigned long track, int sel)

@@ -105,7 +105,7 @@
 #define EOF_NOTE_TFLAG_ARP              4	//This flag will represent a note that is within an arpeggio, for RS export of arpeggio/handshape phrases as handshape tags
 #define EOF_NOTE_TFLAG_HAND             8	//This flag will represent a note that is within a handshape phrase, which is treated as a variation of an arpeggio, affecting export to RS2 XML
 #define EOF_NOTE_TFLAG_ARP_FIRST       16	//This flag will represent a note that is the first note within its arpeggio phrase
-#define EOF_NOTE_TFLAG_SORT            32	//This flag is applied to selected notes by eof_track_sort_notes() to allow it to recreate the note selection after sorting
+#define EOF_NOTE_TFLAG_SELECTED         32	//This flag is applied to selected notes by eof_track_sort_notes() to allow it to recreate the note selection after sorting
 #define EOF_NOTE_TFLAG_GHOST_HS        64	//This flag will represent a note that is added during RS2 export that is observed during the chord list building and handshape exports, but ignored otherwise
 #define EOF_NOTE_TFLAG_TWIN           128	//This flag will represent a note that is either the original or ghost gem-less clone of a partial ghosted chord that is created during RS2 export
 #define EOF_NOTE_TFLAG_COMBINE        256	//This flag will represent a note that was marked as ignored because its sustain is to be combined with that of a chordnote during RS2 export
@@ -770,6 +770,13 @@ void *eof_track_add_create_note(EOF_SONG *sp, unsigned long track, unsigned char
 	///The notes are not automatically sorted, the calling function can assume that the last note in the array is the newly-added note
 	//Automatic flags will be applied appropriately (ie. crazy status for all notes in PART KEYS)
 	//text is used to initialize the note name or lyric text, and may be NULL
+unsigned long eof_backup_note_selection(void);
+	//For each note in the track referenced by eof_selection.track, sets or clears the EOF_NOTE_TFLAG_SELECTED temporary flag to reflect which notes are currently selected
+	//Returns the number of notes found to be selected, or 0 upon error
+unsigned long eof_restore_note_selection(void);
+	//For each note in the track referenced by eof_selection.track, sets or clears the note's status in eof_selection.multi[] to reflect which notes have the EOF_NOTE_TFLAG_SELECTED temporary flag
+	//The EOF_NOTE_TFLAG_SELECTED temporary flag is then cleared from all notes in the target track
+	//Returns the number of notes found to be selected, or 0 upon error
 void eof_track_sort_notes(EOF_SONG *sp, unsigned long track);
 	//Calls the appropriate sort function for the specified track.  eof_selection.multi[] is preserved before the sort and recreated afterward, since sorting invalidates
 	// the selection array due to note numbering being changed
