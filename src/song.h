@@ -774,12 +774,12 @@ unsigned long eof_backup_note_selection(void);
 	//For each note in the track referenced by eof_selection.track, sets or clears the EOF_NOTE_TFLAG_SELECTED temporary flag to reflect which notes are currently selected
 	//Returns the number of notes found to be selected, or 0 upon error
 unsigned long eof_restore_note_selection(void);
-	//For each note in the track referenced by eof_selection.track, sets or clears the note's status in eof_selection.multi[] to reflect which notes have the EOF_NOTE_TFLAG_SELECTED temporary flag
-	//The EOF_NOTE_TFLAG_SELECTED temporary flag is then cleared from all notes in the target track
+	//For each note in the track referenced by eof_selection.track, sets or clears the note's status in eof_selection.multi[] to reflect which notes have the EOF_NOTE_TFLAG_SELECTED temporary flag set
+	//The EOF_NOTE_TFLAG_SELECTED temporary flag is NOT cleared from all notes in the target track, so that the notes being sorted multiple times doesn't invalidate the temporary flag
 	//Returns the number of notes found to be selected, or 0 upon error
 void eof_track_sort_notes(EOF_SONG *sp, unsigned long track);
-	//Calls the appropriate sort function for the specified track.  eof_selection.multi[] is preserved before the sort and recreated afterward, since sorting invalidates
-	// the selection array due to note numbering being changed
+	//Calls the appropriate sort function for the specified track.  eof_selection.multi[] is preserved before the sort and recreated afterward if the specified track
+	// is the one containing selected notes, since sorting invalidates the selection array due to note numbering being changed
 	//Functions that depend on notes being sorted should be able to expect that notes are sorted primarily by timestamp (ascending order) and secondarily by difficulty number (ascending order)
 int eof_song_qsort_phrase_sections(const void * e1, const void * e2);	//A generic qsort comparitor that will sort phrase sections into chronological order by start position only
 long eof_track_fixup_previous_note(EOF_SONG *sp, unsigned long track, unsigned long note);	//Returns the note/lyric one before the specified note/lyric number that is in the same difficulty, or -1 if there is none
@@ -1382,6 +1382,7 @@ void eof_song_reapply_all_dynamic_highlighting(void);
 
 unsigned long eof_find_note_at_pos(EOF_SONG *sp, unsigned long track, unsigned char diff, unsigned long pos);
 	//Checks each note in the specified track difficulty and returns the index of the first one that is at the specified timestamp
+	//If diff is 0xFF, the index of the first note found at the specified position in ANY difficulty is returned
 	//ULONG_MAX is returned if there is no matching note or upon error
 unsigned long eof_find_note_before_pos(EOF_SONG *sp, unsigned long track, unsigned char diff, unsigned long pos);
 	//Checks each note in the specified track difficulty and returns the index of the last note immdiately before the specified timestamp

@@ -203,7 +203,7 @@ int eof_export_immerrock_midi(EOF_SONG *sp, unsigned long track, unsigned char d
 	(void) snprintf(tempotempname, sizeof(tempotempname) - 1, "%stempo.tmp", eof_temp_path_s);
 	(void) snprintf(notetempname, sizeof(notetempname) - 1, "%seofnote.tmp", eof_temp_path_s);
 
-	eof_sort_notes(sp);
+	eof_track_sort_notes(sp, track);
 	eof_sort_events(sp);
 	eof_clear_midi_events();
 	memset(eof_midi_note_status,0,sizeof(eof_midi_note_status));	//Clear note status array

@@ -6460,7 +6460,7 @@ unsigned long eof_restore_note_selection(void)
 		{	//If this note was marked with the temporary flag to reflect that it was selected
 			eof_selection.multi[ctr - 1] = 1;
 			selected_count++;	//Track how many notes were marked as selected
-			tflags &= ~EOF_NOTE_TFLAG_SELECTED;	//Ensure this temporary flag is cleared
+///			tflags &= ~EOF_NOTE_TFLAG_SELECTED;	//Ensure this temporary flag is cleared
 			eof_set_note_tflags(eof_song, eof_selection.track, ctr - 1, tflags);	//Update the note flags
 		}
 		else
@@ -6483,7 +6483,8 @@ void eof_track_sort_notes(EOF_SONG *sp, unsigned long track)
 	tracknum = sp->track[track]->tracknum;
 
 	//Preserve the note selection, which would be destroyed by note sorting, if applicable
-	(void) eof_backup_note_selection();
+	if(track == eof_selection.track)
+		(void) eof_backup_note_selection();
 
 	switch(sp->track[track]->track_format)
 	{
@@ -6504,7 +6505,8 @@ void eof_track_sort_notes(EOF_SONG *sp, unsigned long track)
 	}
 
 	//Recreate the note selection if applicable
-	(void) eof_restore_note_selection();
+	if(track == eof_selection.track)
+		(void) eof_restore_note_selection();
 }
 
 void eof_track_fixup_notes(EOF_SONG *sp, unsigned long track, int sel)
@@ -7529,15 +7531,18 @@ void eof_pro_guitar_track_fixup_notes(EOF_SONG *sp, unsigned long track, int sel
 	}
 
 	/* fix selections */
-	for(i = 0; i < tp->notes; i++)
-	{	//For each note in the active set
-		if((tp->note[i]->type == eof_note_type) && (tp->note[i]->pos == eof_selection.current_pos))
-		{
-			eof_selection.current = i;
-		}
-		if((tp->note[i]->type == eof_note_type) && (tp->note[i]->pos == eof_selection.last_pos))
-		{
-			eof_selection.last = i;
+	if(eof_selection.track == track)
+	{	//If the target track is the one with selected notes, make some corrections if necessary
+		for(i = 0; i < tp->notes; i++)
+		{	//For each note in the active set
+			if((tp->note[i]->type == eof_note_type) && (tp->note[i]->pos == eof_selection.current_pos))
+			{
+				eof_selection.current = i;
+			}
+			if((tp->note[i]->type == eof_note_type) && (tp->note[i]->pos == eof_selection.last_pos))
+			{
+				eof_selection.last = i;
+			}
 		}
 	}
 
@@ -13474,8 +13479,11 @@ unsigned long eof_find_note_at_pos(EOF_SONG *sp, unsigned long track, unsigned c
 
 	for(ctr = 0; ctr < eof_get_track_size(sp, track); ctr++)
 	{	//For each note in the specified track
-		if((eof_get_note_type(sp, track, ctr) == diff) && (eof_get_note_pos(sp, track, ctr) == pos))
-			return ctr;
+		if((diff == 0xFF) || (eof_get_note_type(sp, track, ctr) == diff))
+		{	//If there is no target difficulty or the note is in the target difficulty
+			if(eof_get_note_pos(sp, track, ctr) == pos)
+				return ctr;	//If the note is at the target position, return its index
+		}
 	}
 
 	return ULONG_MAX;	//No match
