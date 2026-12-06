@@ -4083,7 +4083,7 @@ eof_log("\tThird pass complete", 1);
 				phraseptr = eof_get_solo(sp, i, j);
 				if(phraseptr)
 				{	//If the phrase was found
-					if(eof_find_note_at_pos(sp, i, 0xFF, phraseptr->end_pos))
+					if(eof_find_note_at_pos(sp, i, 0xFF, phraseptr->end_pos) != ULONG_MAX)
 					{	//If there is a note in any difficulty at this phrase's end position
 						if(phraseptr->end_pos)
 						{	//If the phrase can be shortened
@@ -4099,7 +4099,7 @@ eof_log("\tThird pass complete", 1);
 				phraseptr = eof_get_slider(sp, i, j);
 				if(phraseptr)
 				{	//If the phrase was found
-					if(eof_find_note_at_pos(sp, i, 0xFF, phraseptr->end_pos))
+					if(eof_find_note_at_pos(sp, i, 0xFF, phraseptr->end_pos) != ULONG_MAX)
 					{	//If there is a note in any difficulty at this phrase's end position
 						if(phraseptr->end_pos)
 						{	//If the phrase can be shortened
@@ -4115,7 +4115,7 @@ eof_log("\tThird pass complete", 1);
 				phraseptr = eof_get_star_power_path(sp, i, j);
 				if(phraseptr)
 				{	//If the phrase was found
-					if(eof_find_note_at_pos(sp, i, 0xFF, phraseptr->end_pos))
+					if(eof_find_note_at_pos(sp, i, 0xFF, phraseptr->end_pos) != ULONG_MAX)
 					{	//If there is a note in any difficulty at this phrase's end position
 						if(phraseptr->end_pos)
 						{	//If the phrase can be shortened
