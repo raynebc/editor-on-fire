@@ -2526,13 +2526,6 @@ int eof_menu_file_exit(void)
 		(void) eof_reset_display();
 	}
 
-	//Re-initialize the notes panel if it was destroyed when the program window was redrawn
-	if(eof_enable_notes_panel)
-	{
-		eof_enable_notes_panel = 0;	//Toggle this because the function call below will toggle it back to on
-		(void) eof_display_notes_panel();
-		eof_render();
-	}
 	if(alert(NULL, "Want to Quit?", NULL, "&Yes", "&No", 'y', 'n') == 1)
 	{
 		if(eof_changes)

@@ -27,6 +27,33 @@
 
 #define TEXT_PANEL_BUFFER_SIZE 2047
 
+///Logic to count the number of times a string comparison had to be performed to render the notes panel, to measure optimizations
+#define EOF_NOTES_COUNT
+#ifdef EOF_NOTES_COUNT
+
+unsigned long eof_string_comparison_count;	//A counter to be reset at the beginning of rendering a panel
+char *strcasestr_spec_count(char *str1,const char *str2)
+{
+	eof_string_comparison_count++;
+	return strcasestr_spec(str1, str2);
+}
+#define strcasestr_spec(str1, str2) strcasestr_spec_count(str1, str2)
+
+int ustricmp_count(char *s1, char *s2)
+{
+	eof_string_comparison_count++;
+	return ustricmp(s1, s2);
+}
+#define ustricmp(s1, s2) ustricmp_count(s1, s2)
+
+char *strcasestr_normal_count(char *str1,const char *str2)
+{
+	eof_string_comparison_count++;
+	return strcasestr_normal(str1, str2);
+}
+#define strcasestr_normal(str1, str2) strcasestr_normal_count(str1, str2)
+#endif
+
 char eof_notes_macro_note_occurs_before_millis[50];
 char eof_notes_macro_pitched_slide_missing_linknext[50];
 char eof_notes_macro_note_starting_on_tone_change[100];
@@ -6201,13 +6228,14 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 	if(count_string)
 	{	//If the macro is this string
 		unsigned long threshold_length, length;
+		char needs_space;
 
 		eof_notes_macro_lyric_line_exceeding_length[0] = '\0';	//Erase this string
 		if(eof_read_macro_number(count_string, &threshold_length))
 		{	//If the length was successfully parsed
 			for(ctr = 0; eof_song && (ctr < eof_song->vocal_track[0]->lines); ctr++)
 			{	//For each lyric line
-				length = 0;
+				length = needs_space = 0;
 				lineptr = &eof_song->vocal_track[0]->line[ctr];
 				if(eof_rocksmith_focus && lineptr->difficulty)
 					continue;	//If Rocksmith focus is enabled and this lyric line is in a harmony track, ignore it
@@ -6222,10 +6250,15 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 
 					if(lyricptr->pos >= lineptr->start_pos)
 					{	//If this lyric is in the line
+						if(needs_space)
+						{	//If the previous lyric didn't end in a hyphen or equal sign, it is separated from this lyric with an implied space
+							length++;
+							needs_space = 0;	//Reset this condition
+						}
 						length += ustrlen(lyricptr->text);
 						if(!ustrchr(lyricptr->text, '-') && !ustrchr(lyricptr->text, '='))
 						{	//If this lyric contains neither a hyphen nor an equal sign
-							length++;	//The next lyric will automatically be separated from this one by a space
+							needs_space = 1;	//The next lyric (if any) will automatically be separated from this one by a space
 						}
 						if(ustrchr(lyricptr->text, '-'))
 						{	//If this lyric does contain a hyphen
@@ -6840,6 +6873,9 @@ void eof_render_text_panel(EOF_TEXT_PANEL *panel, int opaque)
 	if(!panel || !panel->window || !panel->text)	//If the provided panel isn't valid
 		return;			//Invalid parameter
 
+	#ifdef EOF_NOTES_COUNT
+	eof_string_comparison_count = 0;	//Reset the string comparison counter
+	#endif
 	if((eof_log_level > 2) && !panel->logged)
 	{	//If exhaustive logging is enabled and this panel hasn't been logged since it was loaded
 		(void) snprintf(eof_log_string, sizeof(eof_log_string) - 1, "\tRendering text panel for file \"%s\"", panel->filename);
@@ -6979,7 +7015,13 @@ void eof_render_text_panel(EOF_TEXT_PANEL *panel, int opaque)
 	}
 
 	if(!panel->logged)
+	{
 		eof_log("\t\tText panel render complete.", 3);
+	#ifdef EOF_NOTES_COUNT
+		(void) snprintf(eof_log_string, sizeof(eof_log_string) - 1, "\t\t%lu string comparisons performed.", eof_string_comparison_count);
+		eof_log(eof_log_string, 3);
+	#endif
+	}
 	panel->logged = 1;	//Prevent repeated logging of this panel file
 }
 
