@@ -28,7 +28,7 @@
 #define TEXT_PANEL_BUFFER_SIZE 2047
 
 ///Logic to count the number of times a string comparison had to be performed to render the notes panel, to measure optimizations
-#define EOF_NOTES_COUNT
+///#define EOF_NOTES_COUNT
 #ifdef EOF_NOTES_COUNT
 
 unsigned long eof_string_comparison_count;	//A counter to be reset at the beginning of rendering a panel
@@ -499,8 +499,8 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	}
 
 	///ROCKSMITH EXPANSION MACROS
-	if(strcasestr_spec(macro, "RS_"))
-	{	//If this macro contains "RS_"
+	if(strcasestr_spec(macro, "_RS"))
+	{	//If this macro contains "_RS"
 		return eof_expand_notes_window_rs_macro(macro, dest_buffer, dest_buffer_size, panel);		//Let the Rocksmith macro processing function handle it
 	}
 
