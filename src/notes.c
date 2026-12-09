@@ -472,13 +472,12 @@ int eof_expand_notes_window_text(char *src_buffer, char *dest_buffer, unsigned l
 int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel)
 {
 	unsigned long tracknum, tracksize, ctr, ctr2, bitmask, pixelcount, count = 0, totalnotecount = 0, notectr, stringnum;
-	EOF_PHRASE_SECTION *phraseptr;
 	char album_art_filename[1024], time_string[15] = {0};
 	char *count_string, *color_string, *gem_string, *status_string;
 	EOF_PRO_GUITAR_TRACK *tp = NULL;
 	EOF_VOCAL_TRACK *vp = NULL;
 	double percent;
-	unsigned long min = 0, sec, ms;
+	unsigned long min = 0;
 	EOF_RS_TECHNIQUES tech = {0};
 	unsigned char restore_tech_view;
 
@@ -497,11 +496,17 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		vp = eof_song->vocal_track[0];	//If the vocal track is active, cache the pointer to the track data
 
 
-	///CONDITIONAL TEST MACROS
+	///CONDITIONAL MACROS
 	///The conditional macro handling requires that all conditional macros other than %ELSE% and %ENDIF% begin with %IF_
 	if(strcasestr_normal(macro, "IF_") == macro)
 	{	//If this macro begins with "IF_" (case insensitive), it is a conditional macro
 		return eof_expand_notes_window_conditional_macro(macro, dest_buffer, dest_buffer_size, panel);	//Let the conditional macro processing function handle it
+	}
+
+	///SEEK EXPANSION MACROS
+	if(strcasestr_spec(macro, "SEEK_"))
+	{	//If this macro contains "SEEK_"
+		return eof_expand_notes_window_seek_macro(macro, dest_buffer, dest_buffer_size, panel);	//Let the seek macro processing function handle it
 	}
 
 	if((eof_log_level > 2) && !panel->logged)
@@ -1519,53 +1524,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		return 1;
 	}
 
-	//Seek position's beat number
-	if(!ustricmp(macro, "SEEK_POS_BEAT"))
-	{
-		unsigned long beatnum = eof_get_beat(eof_song, EOF_SEEK_POS);
-
-		if(beatnum < eof_song->beats)
-		{	//The seek position is between the first and last beats
-			snprintf(dest_buffer, dest_buffer_size, "%lu", beatnum);
-		}
-		else
-		{
-			dest_buffer[0] = '\0';
-		}
-		return 1;
-	}
-
-	//Seek position's measure number
-	if(!ustricmp(macro, "SEEK_POS_BEAT_MEASURE"))
-	{
-		unsigned long beatnum = eof_get_beat(eof_song, EOF_SEEK_POS);
-
-		if(beatnum < eof_song->beats)
-		{	//The seek position is between the first and last beats
-			if(eof_song->beat[beatnum]->has_ts)
-				snprintf(dest_buffer, dest_buffer_size, "%lu", eof_song->beat[beatnum]->measurenum);
-			else
-				snprintf(dest_buffer, dest_buffer_size, "(TS undef)");
-		}
-
-		return 1;
-	}
-
-	//Seek position's beat's position in measure
-	if(!ustricmp(macro, "SEEK_POS_BEAT_POSITION_IN_MEASURE"))
-	{
-		unsigned long beatnum = eof_get_beat(eof_song, EOF_SEEK_POS);
-
-		if(beatnum < eof_song->beats)
-		{	//The seek position is between the first and last beats
-			if(eof_song->beat[beatnum]->has_ts)
-				snprintf(dest_buffer, dest_buffer_size, "(Beat %u/%u)", eof_song->beat[beatnum]->beat_within_measure + 1, eof_song->beat[beatnum]->num_beats_in_measure);
-			else
-				snprintf(dest_buffer, dest_buffer_size, "(TS undef)");
-		}
-		return 1;
-	}
-
 	//Selected note/lyric
 	if(!ustricmp(macro, "SELECTED_NOTE"))
 	{
@@ -1658,16 +1616,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	{
 		if(eof_hover_note >= 0)
 			snprintf(dest_buffer, dest_buffer_size, "%d", eof_hover_note);
-		else
-			snprintf(dest_buffer, dest_buffer_size, "None");
-		return 1;
-	}
-
-	//Seek hover note (the note at which the seek position is if Feedback input mode is in effect)
-	if(!ustricmp(macro, "SEEK_HOVER_NOTE"))
-	{
-		if(eof_seek_hover_note >= 0)
-			snprintf(dest_buffer, dest_buffer_size, "%d", eof_seek_hover_note);
 		else
 			snprintf(dest_buffer, dest_buffer_size, "None");
 		return 1;
@@ -1906,49 +1854,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 			}
 		}
 		snprintf(dest_buffer, dest_buffer_size, "None");
-		return 1;
-	}
-
-	//Seek position (honoring the seek timing format specified in user preferences)
-	if(!ustricmp(macro, "SEEK_POSITION"))
-	{
-		if(!eof_display_seek_pos_in_seconds)
-		{	//If the seek position is to be displayed as minutes:seconds.milliseconds
-			eof_build_mmssms_string(EOF_SEEK_POS, NULL, NULL, NULL, dest_buffer);
-		}
-		else
-		{	//If the seek position is to be displayed as seconds
-			ms = (EOF_SEEK_POS) % 1000;
-			sec = (EOF_SEEK_POS) / 1000;
-			snprintf(dest_buffer, dest_buffer_size, "%lu.%03lus", sec, ms);
-		}
-		return 1;
-	}
-
-	//Seek position in seconds.milliseconds format
-	if(!ustricmp(macro, "SEEK_POSITION_SEC"))
-	{
-		sec = (EOF_SEEK_POS) / 1000;
-		ms = (EOF_SEEK_POS) % 1000;
-		snprintf(dest_buffer, dest_buffer_size, "%lu.%03lus", sec, ms);
-
-		return 1;
-	}
-
-	//Seek position in minutes:seconds.milliseconds format
-	if(!ustricmp(macro, "SEEK_POSITION_MIN_SEC"))
-	{
-		eof_notes_panel_print_time(EOF_SEEK_POS, dest_buffer, 0);	//Print in mm:ss.ms format
-
-		return 1;
-	}
-
-	//Seek position as a percentage of the chart's total length
-	if(!ustricmp(macro, "SEEK_POSITION_PERCENT"))
-	{
-		percent = (double)(EOF_SEEK_POS) * 100.0 / eof_chart_length;
-		snprintf(dest_buffer, dest_buffer_size, "%.2f", percent);
-
 		return 1;
 	}
 
@@ -2758,41 +2663,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		return 1;
 	}
 
-	//The effective note per second rate of the current grid snap at the current seek position
-	if(!ustricmp(macro, "GRID_SNAP_SEEK_POS_LENGTH_NPS"))
-	{
-		unsigned long pos = EOF_SEEK_POS;
-
-		if((eof_snap_mode != EOF_SNAP_OFF) && (pos < eof_song->beat[eof_song->beats - 1]->pos))
-		{	//If grid snap is enabled and the seek position is before the last beat marker
-			EOF_SNAP_DATA temp = {0, 0.0, 0, 0.0, 0, 0, 0, 0.0, {0.0}, {0.0}, 0, 0, 0, 0};
-			unsigned long beat;
-
-			beat = eof_get_beat(eof_song, pos);		//Find which beat the seek position is in
-			if(eof_beat_num_valid(eof_song, beat))
-			{	//If the beat was found
-				eof_snap_logic(&temp, eof_song->beat[beat]->pos);	//Find grid snap length (in ms) starting at this beat
-				if(temp.snap_length)
-				{	//If the grid snap length was found
-					snprintf(dest_buffer, dest_buffer_size, "%.2fms , %.2fNPS", temp.snap_length, 1000.0 / temp.snap_length);
-				}
-				else
-				{
-					snprintf(dest_buffer, dest_buffer_size, "(Error)");
-				}
-			}
-			else
-			{
-				snprintf(dest_buffer, dest_buffer_size, "(Error)");
-			}
-		}
-		else
-		{
-			snprintf(dest_buffer, dest_buffer_size, "None");
-		}
-		return 1;
-	}
-
 	//The status of the phase cancellation option
 	if(!ustricmp(macro, "PHASE_CANCELLATION"))
 	{
@@ -2804,150 +2674,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	if(!ustricmp(macro, "CENTER_ISOLATION"))
 	{
 		snprintf(dest_buffer, dest_buffer_size, "%s", (eof_center_isolation ? "On" : "Off"));
-		return 1;
-	}
-
-	//The status of whether the seek position is within a defined star power phrase
-	if(!ustricmp(macro, "SEEK_SP_STATUS") || !ustricmp(macro, "SEEK_SP_STATUS_CONDITIONAL"))
-	{
-		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_SP_SECTION, EOF_SEEK_POS);
-		dest_buffer[0] = '\0';
-		if(phraseptr)
-		{	//If the seek position is within a star power phrase
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos within SP phrase (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
-		}
-		else if(!ustricmp(macro, "SEEK_SP_STATUS"))
-		{	//If this isn't %SEEK_SP_STATUS_CONDITIONAL%
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within an SP phrase");
-		}
-		return 1;
-	}
-
-	//The status of whether the seek position is within a defined lyric line
-	if(!ustricmp(macro, "SEEK_LYRIC_LINE_STATUS") || !ustricmp(macro, "SEEK_LYRIC_LINE_STATUS_CONDITIONAL"))
-	{
-		phraseptr = eof_get_section_instance_at_pos(eof_song, EOF_TRACK_VOCALS, EOF_LYRIC_PHRASE_SECTION, EOF_SEEK_POS);
-		dest_buffer[0] = '\0';
-		if(phraseptr)
-		{	//If the seek position is within a lyric line
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos within lyric line (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
-		}
-		else if(!ustricmp(macro, "SEEK_LYRIC_LINE_STATUS"))
-		{	//If this isn't %SEEK_LYRIC_LINE_STATUS_CONDITIONAL%
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a lyric line");
-		}
-		return 1;
-	}
-
-	//The status of whether the seek position is within a defined slider phrase
-	if(!ustricmp(macro, "SEEK_SLIDER_STATUS") || !ustricmp(macro, "SEEK_SLIDER_STATUS_CONDITIONAL"))
-	{
-		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_SLIDER_SECTION, EOF_SEEK_POS);
-		dest_buffer[0] = '\0';
-		if(phraseptr)
-		{	//If the seek position is within a slider phrase
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos within slider phrase (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
-		}
-		else if(!ustricmp(macro, "SEEK_SLIDER_STATUS"))
-		{	//If this isn't %SEEK_SLIDER_STATUS_CONDITIONAL%
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a slider phrase");
-		}
-		return 1;
-	}
-
-	//The status of whether the seek position is within a defined solo phrase
-	if(!ustricmp(macro, "SEEK_SOLO_STATUS") || !ustricmp(macro, "SEEK_SOLO_STATUS_CONDITIONAL"))
-	{
-		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_SOLO_SECTION, EOF_SEEK_POS);
-		dest_buffer[0] = '\0';
-		if(phraseptr)
-		{	//If the seek position is within a solo phrase
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos within solo phrase (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
-		}
-		else if(!ustricmp(macro, "SEEK_SOLO_STATUS"))
-		{	//If this isn't %SEEK_SOLO_STATUS_CONDITIONAL%
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a solo phrase");
-		}
-		return 1;
-	}
-
-	//The status of whether the seek position is within a defined trill (special drum roll) phrase
-	if(!ustricmp(macro, "SEEK_TRILL_STATUS") || !ustricmp(macro, "SEEK_TRILL_STATUS_CONDITIONAL"))
-	{
-		char *phrasename1 = "trill phrase";
-		char *phrasename2 = "special drum roll";
-		char *effectivephrasename = phrasename1;
-
-		if(eof_song->track[eof_selected_track]->track_behavior == EOF_DRUM_TRACK_BEHAVIOR)
-		{	//If the active track is a drum track
-			effectivephrasename = phrasename2;
-		}
-		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_TRILL_SECTION, EOF_SEEK_POS);
-		dest_buffer[0] = '\0';
-		if(phraseptr)
-		{	//If the seek position is within a trill phrase
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos within %s (%lums - %lums)", effectivephrasename, phraseptr->start_pos, phraseptr->end_pos);
-		}
-		else if(!ustricmp(macro, "SEEK_TRILL_STATUS"))
-		{	//If this isn't %SEEK_TRILL_STATUS_CONDITIONAL%
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a %s", effectivephrasename);
-		}
-		return 1;
-	}
-
-	//The status of whether the seek position is within a defined tremolo (drum roll) phrase
-	if(!ustricmp(macro, "SEEK_TREMOLO_STATUS") || !ustricmp(macro, "SEEK_TREMOLO_STATUS_CONDITIONAL"))
-	{
-		char *phrasename1 = "tremolo phrase";
-		char *phrasename2 = "drum roll";
-		char *effectivephrasename = phrasename1;
-
-		if(eof_song->track[eof_selected_track]->track_behavior == EOF_DRUM_TRACK_BEHAVIOR)
-		{	//If the active track is a drum track
-			effectivephrasename = phrasename2;
-		}
-		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_TREMOLO_SECTION, EOF_SEEK_POS);
-		dest_buffer[0] = '\0';
-		if(phraseptr)
-		{	//If the seek position is within a trill phrase
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos within %s (%lums - %lums)", effectivephrasename, phraseptr->start_pos, phraseptr->end_pos);
-		}
-		else if(!ustricmp(macro, "SEEK_TREMOLO_STATUS"))
-		{	//If this isn't %SEEK_TREMOLO_STATUS_CONDITIONAL%
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a %s", effectivephrasename);
-		}
-		return 1;
-	}
-
-	//The status of whether the seek position is within a defined arpeggio phrase
-	if(!ustricmp(macro, "SEEK_ARPEGGIO_STATUS") || !ustricmp(macro, "SEEK_ARPEGGIO_STATUS_CONDITIONAL"))
-	{
-		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_ARPEGGIO_SECTION, EOF_SEEK_POS);
-		dest_buffer[0] = '\0';
-		if(phraseptr && !(phraseptr->flags & EOF_RS_ARP_HANDSHAPE))
-		{	//If the seek position is within a arpeggio phrase and is NOT marked as a handshape
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos within arpeggio (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
-		}
-		else if(!ustricmp(macro, "SEEK_ARPEGGIO_STATUS"))
-		{	//If this isn't %SEEK_ARPEGGIO_STATUS_CONDITIONAL%
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within an arpeggio");
-		}
-		return 1;
-	}
-
-	//The status of whether the seek position is within a defined handshape phrase
-	if(!ustricmp(macro, "SEEK_HANDSHAPE_STATUS") || !ustricmp(macro, "SEEK_HANDSHAPE_STATUS_CONDITIONAL"))
-	{
-		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_ARPEGGIO_SECTION, EOF_SEEK_POS);
-		dest_buffer[0] = '\0';
-		if(phraseptr && (phraseptr->flags & EOF_RS_ARP_HANDSHAPE))
-		{	//If the seek position is within a arpeggio phrase and that phrase has the flag to indicate it is a handshape
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos within handshape (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
-		}
-		else if(!ustricmp(macro, "SEEK_HANDSHAPE_STATUS"))
-		{	//If this isn't %SEEK_HANDSHAPE_STATUS_CONDITIONAL%
-			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a handshape");
-		}
 		return 1;
 	}
 
@@ -3070,42 +2796,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 			snprintf(dest_buffer, dest_buffer_size, "%lu out of %lu chord is missing finger definition", count, total);
 		else
 			snprintf(dest_buffer, dest_buffer_size, "%lu out of %lu chords are missing finger definition", count, total);
-		return 1;
-	}
-
-	if(!ustricmp(macro, "SEEK_RB_SECTION_CONDITIONAL"))
-	{
-		unsigned long index = 0;
-
-		if(eof_lookup_effective_rockband_section_at_pos(eof_song, EOF_SEEK_POS, eof_selected_track, 0, 0, &index))
-		{	//if a section name was found to be in effect at the seek position
-			snprintf(dest_buffer, dest_buffer_size, "%s", eof_song->text_event[index]->text);
-		}
-
-		return 1;
-	}
-
-	if(!ustricmp(macro, "SEEK_IR_SECTION_CONDITIONAL"))
-	{
-		char section[50];
-
-		if(eof_lookup_immerrock_effective_section_at_pos(eof_song, EOF_SEEK_POS, section, sizeof(section)))
-		{	//If a section name was found to be in effect at the seek position
-			snprintf(dest_buffer, dest_buffer_size, "%s", section);
-		}
-
-		return 1;
-	}
-
-	if(!ustricmp(macro, "SEEK_RS_SECTION_CONDITIONAL"))
-	{
-		char section[50];
-
-		if(eof_lookup_rocksmith_effective_section_at_pos(eof_song, EOF_SEEK_POS, section, sizeof(section)))
-		{	//If a section name was found to be in effect at the seek position
-			snprintf(dest_buffer, dest_buffer_size, "%s", section);
-		}
-
 		return 1;
 	}
 
@@ -6551,6 +6241,341 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		}
 
 		return 2;	//False
+	}
+
+	return 0;	//Macro not supported
+}
+
+int eof_expand_notes_window_seek_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel)
+{
+	EOF_PHRASE_SECTION *phraseptr;
+	double percent;
+	unsigned long sec, ms;
+
+	if(!macro || !dest_buffer || (dest_buffer_size < 1) || !panel)
+		return 0;	//Invalid parameters
+	if(!eof_song)
+		return 0;	//No chart loaded
+
+	if((eof_log_level > 2) && !panel->logged)
+	{	//If exhaustive logging is enabled and this panel hasn't been logged since it was loaded
+		(void) snprintf(eof_log_string, sizeof(eof_log_string) - 1, "\t\t\tProcessing seek Notes macro \"%s\"", macro);
+		eof_log(eof_log_string, 3);
+	}
+
+	//Seek position's beat number
+	if(!ustricmp(macro, "SEEK_POS_BEAT"))
+	{
+		unsigned long beatnum = eof_get_beat(eof_song, EOF_SEEK_POS);
+
+		if(beatnum < eof_song->beats)
+		{	//The seek position is between the first and last beats
+			snprintf(dest_buffer, dest_buffer_size, "%lu", beatnum);
+		}
+		else
+		{
+			dest_buffer[0] = '\0';
+		}
+		return 1;
+	}
+
+	//Seek position's measure number
+	if(!ustricmp(macro, "SEEK_POS_BEAT_MEASURE"))
+	{
+		unsigned long beatnum = eof_get_beat(eof_song, EOF_SEEK_POS);
+
+		if(beatnum < eof_song->beats)
+		{	//The seek position is between the first and last beats
+			if(eof_song->beat[beatnum]->has_ts)
+				snprintf(dest_buffer, dest_buffer_size, "%lu", eof_song->beat[beatnum]->measurenum);
+			else
+				snprintf(dest_buffer, dest_buffer_size, "(TS undef)");
+		}
+
+		return 1;
+	}
+
+	//Seek position's beat's position in measure
+	if(!ustricmp(macro, "SEEK_POS_BEAT_POSITION_IN_MEASURE"))
+	{
+		unsigned long beatnum = eof_get_beat(eof_song, EOF_SEEK_POS);
+
+		if(beatnum < eof_song->beats)
+		{	//The seek position is between the first and last beats
+			if(eof_song->beat[beatnum]->has_ts)
+				snprintf(dest_buffer, dest_buffer_size, "(Beat %u/%u)", eof_song->beat[beatnum]->beat_within_measure + 1, eof_song->beat[beatnum]->num_beats_in_measure);
+			else
+				snprintf(dest_buffer, dest_buffer_size, "(TS undef)");
+		}
+		return 1;
+	}
+
+	//Seek hover note (the note at which the seek position is if Feedback input mode is in effect)
+	if(!ustricmp(macro, "SEEK_HOVER_NOTE"))
+	{
+		if(eof_seek_hover_note >= 0)
+			snprintf(dest_buffer, dest_buffer_size, "%d", eof_seek_hover_note);
+		else
+			snprintf(dest_buffer, dest_buffer_size, "None");
+		return 1;
+	}
+
+	//Seek position (honoring the seek timing format specified in user preferences)
+	if(!ustricmp(macro, "SEEK_POSITION"))
+	{
+		if(!eof_display_seek_pos_in_seconds)
+		{	//If the seek position is to be displayed as minutes:seconds.milliseconds
+			eof_build_mmssms_string(EOF_SEEK_POS, NULL, NULL, NULL, dest_buffer);
+		}
+		else
+		{	//If the seek position is to be displayed as seconds
+			ms = (EOF_SEEK_POS) % 1000;
+			sec = (EOF_SEEK_POS) / 1000;
+			snprintf(dest_buffer, dest_buffer_size, "%lu.%03lus", sec, ms);
+		}
+		return 1;
+	}
+
+	//Seek position in seconds.milliseconds format
+	if(!ustricmp(macro, "SEEK_POSITION_SEC"))
+	{
+		sec = (EOF_SEEK_POS) / 1000;
+		ms = (EOF_SEEK_POS) % 1000;
+		snprintf(dest_buffer, dest_buffer_size, "%lu.%03lus", sec, ms);
+
+		return 1;
+	}
+
+	//Seek position in minutes:seconds.milliseconds format
+	if(!ustricmp(macro, "SEEK_POSITION_MIN_SEC"))
+	{
+		eof_notes_panel_print_time(EOF_SEEK_POS, dest_buffer, 0);	//Print in mm:ss.ms format
+
+		return 1;
+	}
+
+	//Seek position as a percentage of the chart's total length
+	if(!ustricmp(macro, "SEEK_POSITION_PERCENT"))
+	{
+		percent = (double)(EOF_SEEK_POS) * 100.0 / eof_chart_length;
+		snprintf(dest_buffer, dest_buffer_size, "%.2f", percent);
+
+		return 1;
+	}
+
+	//The effective note per second rate of the current grid snap at the current seek position
+	if(!ustricmp(macro, "GRID_SNAP_SEEK_POS_LENGTH_NPS"))
+	{
+		unsigned long pos = EOF_SEEK_POS;
+
+		if((eof_snap_mode != EOF_SNAP_OFF) && (pos < eof_song->beat[eof_song->beats - 1]->pos))
+		{	//If grid snap is enabled and the seek position is before the last beat marker
+			EOF_SNAP_DATA temp = {0, 0.0, 0, 0.0, 0, 0, 0, 0.0, {0.0}, {0.0}, 0, 0, 0, 0};
+			unsigned long beat;
+
+			beat = eof_get_beat(eof_song, pos);		//Find which beat the seek position is in
+			if(eof_beat_num_valid(eof_song, beat))
+			{	//If the beat was found
+				eof_snap_logic(&temp, eof_song->beat[beat]->pos);	//Find grid snap length (in ms) starting at this beat
+				if(temp.snap_length)
+				{	//If the grid snap length was found
+					snprintf(dest_buffer, dest_buffer_size, "%.2fms , %.2fNPS", temp.snap_length, 1000.0 / temp.snap_length);
+				}
+				else
+				{
+					snprintf(dest_buffer, dest_buffer_size, "(Error)");
+				}
+			}
+			else
+			{
+				snprintf(dest_buffer, dest_buffer_size, "(Error)");
+			}
+		}
+		else
+		{
+			snprintf(dest_buffer, dest_buffer_size, "None");
+		}
+		return 1;
+	}
+
+	//The status of whether the seek position is within a defined star power phrase
+	if(!ustricmp(macro, "SEEK_SP_STATUS") || !ustricmp(macro, "SEEK_SP_STATUS_CONDITIONAL"))
+	{
+		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_SP_SECTION, EOF_SEEK_POS);
+		dest_buffer[0] = '\0';
+		if(phraseptr)
+		{	//If the seek position is within a star power phrase
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos within SP phrase (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
+		}
+		else if(!ustricmp(macro, "SEEK_SP_STATUS"))
+		{	//If this isn't %SEEK_SP_STATUS_CONDITIONAL%
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within an SP phrase");
+		}
+		return 1;
+	}
+
+	//The status of whether the seek position is within a defined lyric line
+	if(!ustricmp(macro, "SEEK_LYRIC_LINE_STATUS") || !ustricmp(macro, "SEEK_LYRIC_LINE_STATUS_CONDITIONAL"))
+	{
+		phraseptr = eof_get_section_instance_at_pos(eof_song, EOF_TRACK_VOCALS, EOF_LYRIC_PHRASE_SECTION, EOF_SEEK_POS);
+		dest_buffer[0] = '\0';
+		if(phraseptr)
+		{	//If the seek position is within a lyric line
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos within lyric line (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
+		}
+		else if(!ustricmp(macro, "SEEK_LYRIC_LINE_STATUS"))
+		{	//If this isn't %SEEK_LYRIC_LINE_STATUS_CONDITIONAL%
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a lyric line");
+		}
+		return 1;
+	}
+
+	//The status of whether the seek position is within a defined slider phrase
+	if(!ustricmp(macro, "SEEK_SLIDER_STATUS") || !ustricmp(macro, "SEEK_SLIDER_STATUS_CONDITIONAL"))
+	{
+		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_SLIDER_SECTION, EOF_SEEK_POS);
+		dest_buffer[0] = '\0';
+		if(phraseptr)
+		{	//If the seek position is within a slider phrase
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos within slider phrase (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
+		}
+		else if(!ustricmp(macro, "SEEK_SLIDER_STATUS"))
+		{	//If this isn't %SEEK_SLIDER_STATUS_CONDITIONAL%
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a slider phrase");
+		}
+		return 1;
+	}
+
+	//The status of whether the seek position is within a defined solo phrase
+	if(!ustricmp(macro, "SEEK_SOLO_STATUS") || !ustricmp(macro, "SEEK_SOLO_STATUS_CONDITIONAL"))
+	{
+		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_SOLO_SECTION, EOF_SEEK_POS);
+		dest_buffer[0] = '\0';
+		if(phraseptr)
+		{	//If the seek position is within a solo phrase
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos within solo phrase (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
+		}
+		else if(!ustricmp(macro, "SEEK_SOLO_STATUS"))
+		{	//If this isn't %SEEK_SOLO_STATUS_CONDITIONAL%
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a solo phrase");
+		}
+		return 1;
+	}
+
+	//The status of whether the seek position is within a defined trill (special drum roll) phrase
+	if(!ustricmp(macro, "SEEK_TRILL_STATUS") || !ustricmp(macro, "SEEK_TRILL_STATUS_CONDITIONAL"))
+	{
+		char *phrasename1 = "trill phrase";
+		char *phrasename2 = "special drum roll";
+		char *effectivephrasename = phrasename1;
+
+		if(eof_song->track[eof_selected_track]->track_behavior == EOF_DRUM_TRACK_BEHAVIOR)
+		{	//If the active track is a drum track
+			effectivephrasename = phrasename2;
+		}
+		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_TRILL_SECTION, EOF_SEEK_POS);
+		dest_buffer[0] = '\0';
+		if(phraseptr)
+		{	//If the seek position is within a trill phrase
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos within %s (%lums - %lums)", effectivephrasename, phraseptr->start_pos, phraseptr->end_pos);
+		}
+		else if(!ustricmp(macro, "SEEK_TRILL_STATUS"))
+		{	//If this isn't %SEEK_TRILL_STATUS_CONDITIONAL%
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a %s", effectivephrasename);
+		}
+		return 1;
+	}
+
+	//The status of whether the seek position is within a defined tremolo (drum roll) phrase
+	if(!ustricmp(macro, "SEEK_TREMOLO_STATUS") || !ustricmp(macro, "SEEK_TREMOLO_STATUS_CONDITIONAL"))
+	{
+		char *phrasename1 = "tremolo phrase";
+		char *phrasename2 = "drum roll";
+		char *effectivephrasename = phrasename1;
+
+		if(eof_song->track[eof_selected_track]->track_behavior == EOF_DRUM_TRACK_BEHAVIOR)
+		{	//If the active track is a drum track
+			effectivephrasename = phrasename2;
+		}
+		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_TREMOLO_SECTION, EOF_SEEK_POS);
+		dest_buffer[0] = '\0';
+		if(phraseptr)
+		{	//If the seek position is within a trill phrase
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos within %s (%lums - %lums)", effectivephrasename, phraseptr->start_pos, phraseptr->end_pos);
+		}
+		else if(!ustricmp(macro, "SEEK_TREMOLO_STATUS"))
+		{	//If this isn't %SEEK_TREMOLO_STATUS_CONDITIONAL%
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a %s", effectivephrasename);
+		}
+		return 1;
+	}
+
+	//The status of whether the seek position is within a defined arpeggio phrase
+	if(!ustricmp(macro, "SEEK_ARPEGGIO_STATUS") || !ustricmp(macro, "SEEK_ARPEGGIO_STATUS_CONDITIONAL"))
+	{
+		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_ARPEGGIO_SECTION, EOF_SEEK_POS);
+		dest_buffer[0] = '\0';
+		if(phraseptr && !(phraseptr->flags & EOF_RS_ARP_HANDSHAPE))
+		{	//If the seek position is within a arpeggio phrase and is NOT marked as a handshape
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos within arpeggio (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
+		}
+		else if(!ustricmp(macro, "SEEK_ARPEGGIO_STATUS"))
+		{	//If this isn't %SEEK_ARPEGGIO_STATUS_CONDITIONAL%
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within an arpeggio");
+		}
+		return 1;
+	}
+
+	//The status of whether the seek position is within a defined handshape phrase
+	if(!ustricmp(macro, "SEEK_HANDSHAPE_STATUS") || !ustricmp(macro, "SEEK_HANDSHAPE_STATUS_CONDITIONAL"))
+	{
+		phraseptr = eof_get_section_instance_at_pos(eof_song, eof_selected_track, EOF_ARPEGGIO_SECTION, EOF_SEEK_POS);
+		dest_buffer[0] = '\0';
+		if(phraseptr && (phraseptr->flags & EOF_RS_ARP_HANDSHAPE))
+		{	//If the seek position is within a arpeggio phrase and that phrase has the flag to indicate it is a handshape
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos within handshape (%lums - %lums)", phraseptr->start_pos, phraseptr->end_pos);
+		}
+		else if(!ustricmp(macro, "SEEK_HANDSHAPE_STATUS"))
+		{	//If this isn't %SEEK_HANDSHAPE_STATUS_CONDITIONAL%
+			snprintf(dest_buffer, dest_buffer_size, "Seek pos is not within a handshape");
+		}
+		return 1;
+	}
+
+	if(!ustricmp(macro, "SEEK_RB_SECTION_CONDITIONAL"))
+	{
+		unsigned long index = 0;
+
+		if(eof_lookup_effective_rockband_section_at_pos(eof_song, EOF_SEEK_POS, eof_selected_track, 0, 0, &index))
+		{	//if a section name was found to be in effect at the seek position
+			snprintf(dest_buffer, dest_buffer_size, "%s", eof_song->text_event[index]->text);
+		}
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "SEEK_IR_SECTION_CONDITIONAL"))
+	{
+		char section[50];
+
+		if(eof_lookup_immerrock_effective_section_at_pos(eof_song, EOF_SEEK_POS, section, sizeof(section)))
+		{	//If a section name was found to be in effect at the seek position
+			snprintf(dest_buffer, dest_buffer_size, "%s", section);
+		}
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "SEEK_RS_SECTION_CONDITIONAL"))
+	{
+		char section[50];
+
+		if(eof_lookup_rocksmith_effective_section_at_pos(eof_song, EOF_SEEK_POS, section, sizeof(section)))
+		{	//If a section name was found to be in effect at the seek position
+			snprintf(dest_buffer, dest_buffer_size, "%s", section);
+		}
+
+		return 1;
 	}
 
 	return 0;	//Macro not supported
