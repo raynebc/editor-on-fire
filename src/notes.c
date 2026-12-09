@@ -510,7 +510,13 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	///ROCKSMITH EXPANSION MACROS
 	if(strcasestr_spec(macro, "RS_"))
 	{	//If this macro contains "RS_"
-		return eof_expand_notes_window_rs_macro(macro, dest_buffer, dest_buffer_size, panel);	//Let the Rocksmith macro processing function handle it
+		return eof_expand_notes_window_rs_macro(macro, dest_buffer, dest_buffer_size, panel);		//Let the Rocksmith macro processing function handle it
+	}
+
+	///LYRIC EXPANSION MACROS
+	if(strcasestr_spec(macro, "_LYRIC"))
+	{	//If this macro contains "_LYRIC"
+		return eof_expand_notes_window_lyric_macro(macro, dest_buffer, dest_buffer_size, panel);	//Let the Lyric macro processing function handle it
 	}
 
 	if((eof_log_level > 2) && !panel->logged)
@@ -1017,33 +1023,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		return 1;
 	}
 
-	//Star power lyric line count
-	if(!ustricmp(macro, "SP_LYRIC_LINE_COUNT"))
-	{
-		unsigned long linecount;
-
-		linecount = eof_get_num_lyric_sections(eof_song, EOF_TRACK_VOCALS);	//Redundantly check that this isn't zero to resolve a false positive in Coverity
-		for(ctr = 0; ctr < linecount; ctr++)
-		{	//For each lyric line
-			EOF_PHRASE_SECTION *ptr = eof_get_lyric_section(eof_song, EOF_TRACK_VOCALS, ctr);
-
-			if(ptr && (ptr->flags & EOF_LYRIC_LINE_FLAG_OVERDRIVE))
-			{	//If the lyric line was found and it has overdrive status
-				count++;
-			}
-		}
-		if(count && linecount)
-		{
-			percent = (double)count * 100.0 / linecount;
-			snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));
-		}
-		else
-		{
-			snprintf(dest_buffer, dest_buffer_size, "None");
-		}
-		return 1;
-	}
-
 	//Track star power note stats
 	if(!ustricmp(macro, "TRACK_SP_NOTE_STATS"))
 	{
@@ -1283,23 +1262,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 			snprintf(dest_buffer, dest_buffer_size, "%lu", eof_get_note_flags(eof_song, eof_selected_track, eof_selection.current));
 		else
 			snprintf(dest_buffer, dest_buffer_size, "None");
-		return 1;
-	}
-
-	//Selected note/lyric value/tone
-	if(!ustricmp(macro, "SELECTED_LYRIC_TONE_NAME"))
-	{
-		if(eof_vocals_selected && (eof_selection.current < tracksize))
-		{
-			unsigned char tone = eof_get_note_note(eof_song, eof_selected_track, eof_selection.current);
-
-			if(tone)
-			{
-				snprintf(dest_buffer, dest_buffer_size, "%s", eof_get_tone_name(tone));
-				return 1;
-			}
-		}
-		snprintf(dest_buffer, dest_buffer_size, "None");
 		return 1;
 	}
 
@@ -2105,162 +2067,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		return 1;
 	}
 
-	//Display the number of pitched lyrics (and the corresponding percentage that is of all notes) in the active vocal track
-	if(!ustricmp(macro, "TRACK_DIFF_COUNT_AND_RATIO_PITCHED_LYRIC"))
-	{
-		if(vp)
-		{	//If the vocal track is active
-			totalnotecount = eof_get_track_diff_size(eof_song, eof_selected_track, eof_note_type);	//Count the number of notes in the active track difficulty
-			if(totalnotecount)
-			{
-				for(ctr = 0; ctr < tracksize; ctr++)
-				{	//For each lyric in the track
-					if(eof_lyric_is_pitched(vp, ctr))
-					{	//If the lyric has a valid pitch and isn't freestyle
-						count++;
-					}
-				}
-				percent = (double)count * 100.0 / (double)totalnotecount;
-				snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));	//Round to the nearest percent
-			}
-			else
-			{
-				snprintf(dest_buffer, dest_buffer_size, "0 (0%%)");
-			}
-		}
-		else
-		{
-			snprintf(dest_buffer, dest_buffer_size, "None");
-		}
-
-		return 1;
-	}
-
-	//Display the number of unpitched lyrics (and the corresponding percentage that is of all notes) in the active vocal track
-	if(!ustricmp(macro, "TRACK_DIFF_COUNT_AND_RATIO_UNPITCHED_LYRIC"))
-	{
-		if(vp)
-		{	//If the vocal track is active
-			totalnotecount = eof_get_track_diff_size(eof_song, eof_selected_track, eof_note_type);	//Count the number of notes in the active track difficulty
-			if(totalnotecount)
-			{
-				for(ctr = 0; ctr < vp->lyrics; ctr++)
-				{	//For each lyric in the track
-					if(vp->lyric[ctr]->note == 0)
-					{	//If the lyric has no defined pitch
-						count++;
-					}
-				}
-				percent = (double)count * 100.0 / (double)totalnotecount;
-				snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));	//Round to the nearest percent
-			}
-			else
-			{
-				snprintf(dest_buffer, dest_buffer_size, "0 (0%%)");
-			}
-		}
-		else
-		{
-			snprintf(dest_buffer, dest_buffer_size, "None");
-		}
-
-		return 1;
-	}
-
-	//Display the number of vocal percussion lyrics (and the corresponding percentage that is of all notes) in the active vocal track
-	if(!ustricmp(macro, "TRACK_DIFF_COUNT_AND_RATIO_PERCUSSION_LYRIC"))
-	{
-		if(vp)
-		{	//If the vocal track is active
-			totalnotecount = eof_get_track_diff_size(eof_song, eof_selected_track, eof_note_type);	//Count the number of notes in the active track difficulty
-			if(totalnotecount)
-			{
-				for(ctr = 0; ctr < vp->lyrics; ctr++)
-				{	//For each lyric in the track
-					if(vp->lyric[ctr]->note == EOF_LYRIC_PERCUSSION)
-					{	//If the lyric is percussion
-						count++;
-					}
-				}
-				percent = (double)count * 100.0 / (double)totalnotecount;
-				snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));	//Round to the nearest percent
-			}
-			else
-			{
-				snprintf(dest_buffer, dest_buffer_size, "0 (0%%)");
-			}
-		}
-		else
-		{
-			snprintf(dest_buffer, dest_buffer_size, "None");
-		}
-
-		return 1;
-	}
-
-	//Display the number of freestyle lyrics (and the corresponding percentage that is of all notes) in the active vocal track
-	if(!ustricmp(macro, "TRACK_DIFF_COUNT_AND_RATIO_FREESTYLE_LYRIC"))
-	{
-		if(vp)
-		{	//If the vocal track is active
-			totalnotecount = eof_get_track_diff_size(eof_song, eof_selected_track, eof_note_type);	//Count the number of notes in the active track difficulty
-			(void) eof_count_selected_and_unselected_notes(&totalnotecount);			//Count the number of notes in the active track difficulty
-			if(totalnotecount)
-			{
-				for(ctr = 0; ctr < tracksize; ctr++)
-				{	//For each lyric in the track
-					if(eof_lyric_is_freestyle(vp, ctr) == 1)
-					{	//If the lyric has a freestyle marker (# or ^)
-						count++;
-					}
-				}
-				percent = (double)count * 100.0 / (double)totalnotecount;
-				snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));	//Round to the nearest percent
-			}
-			else
-			{
-				snprintf(dest_buffer, dest_buffer_size, "0 (0%%)");
-			}
-		}
-		else
-		{
-			snprintf(dest_buffer, dest_buffer_size, "None");
-		}
-
-		return 1;
-	}
-
-	//Display the number of pitch shifts (and the corresponding percentage that is of all notes) in the active vocal track
-	if(!ustricmp(macro, "TRACK_DIFF_COUNT_AND_RATIO_PITCH_SHIFT_LYRIC"))
-	{
-		if(vp)
-		{	//If the vocal track is active
-			totalnotecount = eof_get_track_diff_size(eof_song, eof_selected_track, eof_note_type);	//Count the number of notes in the active track difficulty
-			if(totalnotecount)
-			{
-				for(ctr = 1; ctr < vp->lyrics; ctr++)
-				{	//For each lyric in the track after the first
-					if(vp->lyric[ctr]->text[0] == '+')
-					{	//If the lyric's text begins with a + sign
-						count++;
-					}
-				}
-				percent = (double)count * 100.0 / (double)totalnotecount;
-				snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));	//Round to the nearest percent
-			}
-			else
-			{
-				snprintf(dest_buffer, dest_buffer_size, "0 (0%%)");
-			}
-		}
-		else
-		{
-			snprintf(dest_buffer, dest_buffer_size, "None");
-		}
-
-		return 1;
-	}
-
 	//Display the number of notes (and the corresponding percentage that is of all notes) in the active track difficulty with a specific pitch
 	count_string = strcasestr_spec(macro, "COUNT_LYRICS_WITH_PITCH_NUMBER_");	//Get a pointer to the text that would be the pitch
 	if(count_string)
@@ -2412,18 +2218,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		return 1;
 	}
 
-	if(!ustricmp(macro, "PRINT_LYRIC_LINE_COUNT_STRING"))
-	{
-		if(eof_song)
-		{
-			if(eof_song->vocal_track[0]->lines == 1)
-				snprintf(dest_buffer, dest_buffer_size, "1 lyric line is defined.");
-			else
-				snprintf(dest_buffer, dest_buffer_size, "%lu lyric lines are defined.", eof_song->vocal_track[0]->lines);
-		}
-		return 1;
-	}
-
 	if(!ustricmp(macro, "PRINT_RB_SECTION_COUNT_STRING"))
 	{
 		if(eof_song)
@@ -2489,27 +2283,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		return 1;
 	}
 
-	if(!ustricmp(macro, "FIRST_LYRIC_EXTENDING_OUTSIDE_LINE"))
-	{
-		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_extending_outside_line);
-
-		return 1;
-	}
-
-	if(!ustricmp(macro, "FIRST_LYRIC_WITH_NON_ASCII"))
-	{
-		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_with_non_ascii);
-
-		return 1;
-	}
-
-	if(!ustricmp(macro, "FIRST_LYRIC_OUTSIDE_LINE"))
-	{
-		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_outside_line);
-
-		return 1;
-	}
-
 	if(!ustricmp(macro, "IR_TRACK_EFFECTIVE_HAND_MODE"))
 	{
 		if(tp)
@@ -2523,48 +2296,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	if(!ustricmp(macro, "PRINT_TRACK_UNSNAPPED_NOTE_COUNT"))
 	{
 		snprintf(dest_buffer, dest_buffer_size, "This track has %lu non grid snapped note%s", eof_notes_macro_number_non_grid_snapped_notes, eof_notes_macro_number_non_grid_snapped_notes > 1 ? "s" : "");
-
-		return 1;
-	}
-
-	if(!ustricmp(macro, "FIRST_LYRIC_LINE_BEGINNING_WITH_LOWERCASE"))
-	{
-		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_line_beginning_with_lowercase);
-
-		return 1;
-	}
-
-	if(!ustricmp(macro, "FIRST_LYRIC_LINE_EXCEEDING_LENGTH"))
-	{
-		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_line_exceeding_length);
-
-		return 1;
-	}
-
-	if(!ustricmp(macro, "FIRST_LYRIC_CONTAINING_UNWANTED_PUNCTUATION"))
-	{
-		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_line_contains_unwanted_punct);
-
-		return 1;
-	}
-
-	if(!ustricmp(macro, "FIRST_HARM1_LYRIC_LINE_WITH_OVERDRIVE"))
-	{
-		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_harm1_lyric_line_has_overdrive);
-
-		return 1;
-	}
-
-	if(!ustricmp(macro, "FIRST_HARM3_LYRIC_LINE"))
-	{
-		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_harm3_lyric_line);
-
-		return 1;
-	}
-
-	if(!ustricmp(macro, "FIRST_LYRIC_NOT_COVERED_IN_PREV_VOCAL_SET"))
-	{
-		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_not_covered_in_prev_vocal_set);
 
 		return 1;
 	}
@@ -6144,8 +5875,6 @@ int eof_expand_notes_window_rs_macro(char *macro, char *dest_buffer, unsigned lo
 		eof_log(eof_log_string, 3);
 	}
 
-	if(eof_selected_beat >= eof_song->beats)
-		eof_selected_beat = 0;	//If eof_selected_beat had become invalid, select the first beat
 	tracknum = eof_song->track[eof_selected_track]->tracknum;
 	if(eof_track_is_pro_guitar_track(eof_song, eof_selected_track))
 		tp = eof_song->pro_guitar_track[tracknum];	//If the active track is a pro guitar track, cache the pointer to the track data
@@ -6609,6 +6338,307 @@ int eof_expand_notes_window_rs_macro(char *macro, char *dest_buffer, unsigned lo
 	if(!ustricmp(macro, "RS_FIRST_TECH_NOTE_LACKING_TARGET"))
 	{
 		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_tech_note_missing_target);
+
+		return 1;
+	}
+
+	return 0;	//Macro not supported
+}
+
+int eof_expand_notes_window_lyric_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel)
+{
+	unsigned long tracksize, ctr, count = 0, totalnotecount = 0;
+	EOF_VOCAL_TRACK *vp = NULL;
+	double percent;
+
+	if(!macro || !dest_buffer || (dest_buffer_size < 1) || !panel)
+		return 0;	//Invalid parameters
+	if(!eof_song)
+		return 0;	//No chart loaded
+
+	if((eof_log_level > 2) && !panel->logged)
+	{	//If exhaustive logging is enabled and this panel hasn't been logged since it was loaded
+		(void) snprintf(eof_log_string, sizeof(eof_log_string) - 1, "\t\t\tProcessing Lyric Notes macro \"%s\"", macro);
+		eof_log(eof_log_string, 3);
+	}
+
+	if(eof_selected_beat >= eof_song->beats)
+		eof_selected_beat = 0;	//If eof_selected_beat had become invalid, select the first beat
+	tracksize = eof_get_track_size(eof_song, eof_selected_track);
+	if(eof_vocals_selected)
+		vp = eof_song->vocal_track[0];	//If the vocal track is active, cache the pointer to the track data
+
+	//Star power lyric line count
+	if(!ustricmp(macro, "SP_LYRIC_LINE_COUNT"))
+	{
+		unsigned long linecount;
+
+		linecount = eof_get_num_lyric_sections(eof_song, EOF_TRACK_VOCALS);	//Redundantly check that this isn't zero to resolve a false positive in Coverity
+		for(ctr = 0; ctr < linecount; ctr++)
+		{	//For each lyric line
+			EOF_PHRASE_SECTION *ptr = eof_get_lyric_section(eof_song, EOF_TRACK_VOCALS, ctr);
+
+			if(ptr && (ptr->flags & EOF_LYRIC_LINE_FLAG_OVERDRIVE))
+			{	//If the lyric line was found and it has overdrive status
+				count++;
+			}
+		}
+		if(count && linecount)
+		{
+			percent = (double)count * 100.0 / linecount;
+			snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));
+		}
+		else
+		{
+			snprintf(dest_buffer, dest_buffer_size, "None");
+		}
+		return 1;
+	}
+
+	//Selected note/lyric value/tone
+	if(!ustricmp(macro, "SELECTED_LYRIC_TONE_NAME"))
+	{
+		if(eof_vocals_selected && (eof_selection.current < tracksize))
+		{
+			unsigned char tone = eof_get_note_note(eof_song, eof_selected_track, eof_selection.current);
+
+			if(tone)
+			{
+				snprintf(dest_buffer, dest_buffer_size, "%s", eof_get_tone_name(tone));
+				return 1;
+			}
+		}
+		snprintf(dest_buffer, dest_buffer_size, "None");
+		return 1;
+	}
+
+	//Display the number of pitched lyrics (and the corresponding percentage that is of all notes) in the active vocal track
+	if(!ustricmp(macro, "TRACK_DIFF_COUNT_AND_RATIO_PITCHED_LYRIC"))
+	{
+		if(vp)
+		{	//If the vocal track is active
+			totalnotecount = eof_get_track_diff_size(eof_song, eof_selected_track, eof_note_type);	//Count the number of notes in the active track difficulty
+			if(totalnotecount)
+			{
+				for(ctr = 0; ctr < tracksize; ctr++)
+				{	//For each lyric in the track
+					if(eof_lyric_is_pitched(vp, ctr))
+					{	//If the lyric has a valid pitch and isn't freestyle
+						count++;
+					}
+				}
+				percent = (double)count * 100.0 / (double)totalnotecount;
+				snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));	//Round to the nearest percent
+			}
+			else
+			{
+				snprintf(dest_buffer, dest_buffer_size, "0 (0%%)");
+			}
+		}
+		else
+		{
+			snprintf(dest_buffer, dest_buffer_size, "None");
+		}
+
+		return 1;
+	}
+
+	//Display the number of unpitched lyrics (and the corresponding percentage that is of all notes) in the active vocal track
+	if(!ustricmp(macro, "TRACK_DIFF_COUNT_AND_RATIO_UNPITCHED_LYRIC"))
+	{
+		if(vp)
+		{	//If the vocal track is active
+			totalnotecount = eof_get_track_diff_size(eof_song, eof_selected_track, eof_note_type);	//Count the number of notes in the active track difficulty
+			if(totalnotecount)
+			{
+				for(ctr = 0; ctr < vp->lyrics; ctr++)
+				{	//For each lyric in the track
+					if(vp->lyric[ctr]->note == 0)
+					{	//If the lyric has no defined pitch
+						count++;
+					}
+				}
+				percent = (double)count * 100.0 / (double)totalnotecount;
+				snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));	//Round to the nearest percent
+			}
+			else
+			{
+				snprintf(dest_buffer, dest_buffer_size, "0 (0%%)");
+			}
+		}
+		else
+		{
+			snprintf(dest_buffer, dest_buffer_size, "None");
+		}
+
+		return 1;
+	}
+
+	//Display the number of vocal percussion lyrics (and the corresponding percentage that is of all notes) in the active vocal track
+	if(!ustricmp(macro, "TRACK_DIFF_COUNT_AND_RATIO_PERCUSSION_LYRIC"))
+	{
+		if(vp)
+		{	//If the vocal track is active
+			totalnotecount = eof_get_track_diff_size(eof_song, eof_selected_track, eof_note_type);	//Count the number of notes in the active track difficulty
+			if(totalnotecount)
+			{
+				for(ctr = 0; ctr < vp->lyrics; ctr++)
+				{	//For each lyric in the track
+					if(vp->lyric[ctr]->note == EOF_LYRIC_PERCUSSION)
+					{	//If the lyric is percussion
+						count++;
+					}
+				}
+				percent = (double)count * 100.0 / (double)totalnotecount;
+				snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));	//Round to the nearest percent
+			}
+			else
+			{
+				snprintf(dest_buffer, dest_buffer_size, "0 (0%%)");
+			}
+		}
+		else
+		{
+			snprintf(dest_buffer, dest_buffer_size, "None");
+		}
+
+		return 1;
+	}
+
+	//Display the number of freestyle lyrics (and the corresponding percentage that is of all notes) in the active vocal track
+	if(!ustricmp(macro, "TRACK_DIFF_COUNT_AND_RATIO_FREESTYLE_LYRIC"))
+	{
+		if(vp)
+		{	//If the vocal track is active
+			totalnotecount = eof_get_track_diff_size(eof_song, eof_selected_track, eof_note_type);	//Count the number of notes in the active track difficulty
+			(void) eof_count_selected_and_unselected_notes(&totalnotecount);			//Count the number of notes in the active track difficulty
+			if(totalnotecount)
+			{
+				for(ctr = 0; ctr < tracksize; ctr++)
+				{	//For each lyric in the track
+					if(eof_lyric_is_freestyle(vp, ctr) == 1)
+					{	//If the lyric has a freestyle marker (# or ^)
+						count++;
+					}
+				}
+				percent = (double)count * 100.0 / (double)totalnotecount;
+				snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));	//Round to the nearest percent
+			}
+			else
+			{
+				snprintf(dest_buffer, dest_buffer_size, "0 (0%%)");
+			}
+		}
+		else
+		{
+			snprintf(dest_buffer, dest_buffer_size, "None");
+		}
+
+		return 1;
+	}
+
+	//Display the number of pitch shifts (and the corresponding percentage that is of all notes) in the active vocal track
+	if(!ustricmp(macro, "TRACK_DIFF_COUNT_AND_RATIO_PITCH_SHIFT_LYRIC"))
+	{
+		if(vp)
+		{	//If the vocal track is active
+			totalnotecount = eof_get_track_diff_size(eof_song, eof_selected_track, eof_note_type);	//Count the number of notes in the active track difficulty
+			if(totalnotecount)
+			{
+				for(ctr = 1; ctr < vp->lyrics; ctr++)
+				{	//For each lyric in the track after the first
+					if(vp->lyric[ctr]->text[0] == '+')
+					{	//If the lyric's text begins with a + sign
+						count++;
+					}
+				}
+				percent = (double)count * 100.0 / (double)totalnotecount;
+				snprintf(dest_buffer, dest_buffer_size, "%lu (~%lu%%)", count, (unsigned long)(percent + 0.5));	//Round to the nearest percent
+			}
+			else
+			{
+				snprintf(dest_buffer, dest_buffer_size, "0 (0%%)");
+			}
+		}
+		else
+		{
+			snprintf(dest_buffer, dest_buffer_size, "None");
+		}
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "PRINT_LYRIC_LINE_COUNT_STRING"))
+	{
+		if(eof_song)
+		{
+			if(eof_song->vocal_track[0]->lines == 1)
+				snprintf(dest_buffer, dest_buffer_size, "1 lyric line is defined.");
+			else
+				snprintf(dest_buffer, dest_buffer_size, "%lu lyric lines are defined.", eof_song->vocal_track[0]->lines);
+		}
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_LYRIC_EXTENDING_OUTSIDE_LINE"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_extending_outside_line);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_LYRIC_WITH_NON_ASCII"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_with_non_ascii);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_LYRIC_OUTSIDE_LINE"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_outside_line);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_LYRIC_LINE_BEGINNING_WITH_LOWERCASE"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_line_beginning_with_lowercase);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_LYRIC_LINE_EXCEEDING_LENGTH"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_line_exceeding_length);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_LYRIC_CONTAINING_UNWANTED_PUNCTUATION"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_line_contains_unwanted_punct);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_HARM1_LYRIC_LINE_WITH_OVERDRIVE"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_harm1_lyric_line_has_overdrive);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_HARM3_LYRIC_LINE"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_harm3_lyric_line);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_LYRIC_NOT_COVERED_IN_PREV_VOCAL_SET"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_lyric_not_covered_in_prev_vocal_set);
 
 		return 1;
 	}

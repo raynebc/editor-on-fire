@@ -86,6 +86,8 @@ int eof_expand_notes_window_seek_macro(char *macro, char *dest_buffer, unsigned 
 	//Used to process macros containing "SEEK_", to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for unrelated macros
 int eof_expand_notes_window_rs_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);
 	//Used to process macros containing "RS_", to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for unrelated macros
+int eof_expand_notes_window_lyric_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);
+	//Used to process macros containing "_LYRIC", to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for unrelated macros
 int eof_read_macro_color(char *string, int *color);
 	//Accepts a string and performs a comparison against known color names
 	//If a match is found, *color is set to the appropriate Allegro color
