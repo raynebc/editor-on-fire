@@ -58,7 +58,7 @@ Rock Band Panel (%TEXT_FILE%)
 ;FHP checks
 %IF_IS_PRO_GUITAR_TRACK%%IF_TRACK_HAS_NO_FHPS%%DISPLAY_WARNING%No fret hand positions defined in this track.
 %IF_IS_PRO_GUITAR_TRACK%%IF_ACTIVE_TRACK_RS_ANY_NOTE_SUBCEEDS_FHP%%DISPLAY_ERROR%At least 1 note uses a fret below active FHP:%NEWLINE%%RS_FIRST_NOTE_SUBCEEDING_FHP%
-%IF_IS_PRO_GUITAR_TRACK%%IF_ACTIVE_TRACK_ANY_FHP_EXCEEDS_19%%DISPLAY_ERROR%At least 1 FHP exceeds Rock Band's limit of 19:%NEWLINE%%RS_FIRST_FHP_EXCEEDING_NUMBER%
+%IF_IS_PRO_GUITAR_TRACK%%IF_ACTIVE_TRACK_RS_ANY_FHP_EXCEEDS_19%%DISPLAY_ERROR%At least 1 FHP exceeds Rock Band's limit of 19:%NEWLINE%%RS_FIRST_FHP_EXCEEDING_NUMBER%
 
 ;Other information
 ;Minimum note distance setting (not relevant for drum tracks)

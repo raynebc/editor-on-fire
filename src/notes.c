@@ -484,15 +484,6 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	if(!eof_song)
 		return 0;	//No chart loaded
 
-	if(eof_selected_beat >= eof_song->beats)
-		eof_selected_beat = 0;	//If eof_selected_beat had become invalid, select the first beat
-	tracknum = eof_song->track[eof_selected_track]->tracknum;
-	tracksize = eof_get_track_size(eof_song, eof_selected_track);
-	if(eof_track_is_pro_guitar_track(eof_song, eof_selected_track))
-		tp = eof_song->pro_guitar_track[tracknum];	//If the active track is a pro guitar track, cache the pointer to the track data
-	else if(eof_vocals_selected)
-		vp = eof_song->vocal_track[0];	//If the vocal track is active, cache the pointer to the track data
-
 
 	///CONDITIONAL MACROS
 	///The conditional macro handling requires that all conditional macros other than %ELSE% and %ENDIF% begin with %IF_
@@ -518,6 +509,15 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	{	//If this macro contains "_LYRIC"
 		return eof_expand_notes_window_lyric_macro(macro, dest_buffer, dest_buffer_size, panel);	//Let the Lyric macro processing function handle it
 	}
+
+	if(eof_selected_beat >= eof_song->beats)
+		eof_selected_beat = 0;	//If eof_selected_beat had become invalid, select the first beat
+	tracknum = eof_song->track[eof_selected_track]->tracknum;
+	tracksize = eof_get_track_size(eof_song, eof_selected_track);
+	if(eof_track_is_pro_guitar_track(eof_song, eof_selected_track))
+		tp = eof_song->pro_guitar_track[tracknum];	//If the active track is a pro guitar track, cache the pointer to the track data
+	else if(eof_vocals_selected)
+		vp = eof_song->vocal_track[0];	//If the vocal track is active, cache the pointer to the track data
 
 	if((eof_log_level > 2) && !panel->logged)
 	{	//If exhaustive logging is enabled and this panel hasn't been logged since it was loaded
@@ -2475,13 +2475,12 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 
 int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel)
 {
-	unsigned long tracknum, tracksize, ctr, ctr2, ctr3, notectr, lead = 0, rhythm = 0, bass = 0, stringnum, bitmask, diff, count = 0;
+	unsigned long tracknum, tracksize, ctr, ctr2, ctr3, notectr, lead = 0, rhythm = 0, bass = 0, diff, count = 0;
 	int retval = 2;	//Consider this false unless an offending instance in the active track is found
 	char album_art_filename[1024], name_buffer[101];
 	char *count_string, *name_string;
 	char restore_tech_view = 0;			//If tech view is in effect, it is temporarily disabled so that the correct note set can be examined
 	EOF_PRO_GUITAR_TRACK *tp = NULL;
-	EOF_RS_TECHNIQUES tech = {0};
 	char time_string[15] = {0};
 	EOF_LYRIC *lyricptr;
 	EOF_PHRASE_SECTION *lineptr;
@@ -2491,6 +2490,12 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		return 0;	//Invalid parameters
 	if(!eof_song)
 		return 0;	//No chart loaded
+
+	///The conditional macro handling requires that all conditional macros other than %ELSE% and %ENDIF% begin with %IF_
+	if(strcasestr_spec(macro, "_RS"))
+	{	//If this macro contains "_RS"
+		return eof_expand_notes_window_conditional_rs_macro(macro, dest_buffer, dest_buffer_size, panel);	//Let the Rocksmith conditional macro processing function handle it
+	}
 
 	if(eof_selected_beat >= eof_song->beats)
 		eof_selected_beat = 0;	//If eof_selected_beat had become invalid, select the first beat
@@ -3738,20 +3743,6 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		return 2;	//False
 	}
 
-	if(!ustricmp(macro, "IF_RS_SECTIONS_DEFINED"))
-	{
-		for(ctr = 0; ctr < eof_song->beats; ctr++)
-		{	//For each beat in the chart
-			if(eof_song->beat[ctr]->contained_rs_section_event >= 0)
-			{	//If this beat has a Rocksmith section
-				dest_buffer[0] = '\0';
-				return 3;	//True
-			}
-		}
-
-		return 2;	//False
-	}
-
 	if(!ustricmp(macro, "IF_IR_TRACK_HAS_CHORDS_MISSING_FINGERING"))
 	{
 		if(eof_count_immerrock_chords_missing_fingering(NULL))
@@ -3789,19 +3780,6 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		return 2;	//False
 	}
 
-	if(!ustricmp(macro, "IF_SEEK_POS_IS_IN_RS_SECTION"))
-	{
-		char section[50];
-
-		if(eof_lookup_rocksmith_effective_section_at_pos(eof_song, EOF_SEEK_POS, section, sizeof(section)))
-		{	//If a section name was found to be in effect at the seek position
-			dest_buffer[0] = '\0';
-			return 3;	//True
-		}
-
-		return 2;	//False
-	}
-
 	if(!ustricmp(macro, "IF_RB_EXPORT_ENABLED"))
 	{
 		if(eof_write_rb_files)
@@ -3817,39 +3795,6 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 	{
 		if(eof_write_immerrock_files)
 		{	//If the "Save separate IMMERROCK files" export preference is enabled
-			dest_buffer[0] = '\0';
-			return 3;	//True
-		}
-
-		return 2;	//False
-	}
-
-	if(!ustricmp(macro, "IF_RS_EXPORT_ENABLED"))
-	{
-		if(eof_write_rs_files || eof_write_rs2_files)
-		{	//If either the "Save separate Rocksmith 1 files" or "Save separate Rocksmith 2 files" export preferences are enabled
-			dest_buffer[0] = '\0';
-			return 3;	//True
-		}
-
-		return 2;	//False
-	}
-
-	if(!ustricmp(macro, "IF_RS1_EXPORT_ENABLED"))
-	{
-		if(eof_write_rs_files)
-		{	//If the "Save separate Rocksmith 1 files" export preference is enabled
-			dest_buffer[0] = '\0';
-			return 3;	//True
-		}
-
-		return 2;	//False
-	}
-
-	if(!ustricmp(macro, "IF_RS2_EXPORT_ENABLED"))
-	{
-		if(eof_write_rs2_files)
-		{	//If the "Save separate Rocksmith 2 files" export preference is enabled
 			dest_buffer[0] = '\0';
 			return 3;	//True
 		}
@@ -3895,329 +3840,12 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		return retval;
 	}
 
-	//Test this before "IF_RS_PHRASE_DEFINED_", because the latter is a substring and would be matched
-	name_string = strcasestr_spec(macro, "IF_RS_PHRASE_DEFINED_MULTIPLE_TIMES_");	//Get a pointer to the text that would be the phrase name
-	if(name_string)
-	{	//If the macro is this string
-		char match = 0;
-		unsigned long lastmatchpos = 0, thismatchpos;
-
-		if(eof_read_macro_string(name_string, name_buffer))
-		{	//If the phrase name was successfully parsed
-			for(ctr = 0; ctr < eof_song->text_events; ctr++)
-			{	//For each event in the project
-				if(!eof_song->text_event[ctr]->track || (eof_song->text_event[ctr]->track == eof_selected_track))
-				{	//If the event applies to either all tracks or the active track
-					if(eof_song->text_event[ctr]->flags & EOF_EVENT_FLAG_RS_PHRASE)
-					{	//If the event is a Rocksmith phrase
-						if(!ustrcmp(eof_song->text_event[ctr]->text, name_buffer))
-						{	//If the event text matches the text in the macro
-							thismatchpos = eof_get_text_event_pos(eof_song, ctr);	//Get the position of this event in milliseconds
-							if(match)
-							{	//If this isn't the first matching event
-								if(lastmatchpos != thismatchpos)
-								{	//If the previous match was at a different timestamp
-									dest_buffer[0] = '\0';
-									return 3;	//True
-								}
-							}
-							match = 1;
-							lastmatchpos = thismatchpos;
-						}
-					}
-				}
-			}
-		}
-
-		return 2;	//False
-	}
-
-	name_string = strcasestr_spec(macro, "IF_RS_PHRASE_DEFINED_");	//Get a pointer to the text that would be the phrase name
-	if(name_string)
-	{	//If the macro is this string
-		if(eof_read_macro_string(name_string, name_buffer))
-		{	//If the phrase name was successfully parsed
-			if(eof_song_contains_event(eof_song, name_buffer, eof_selected_track, EOF_EVENT_FLAG_RS_PHRASE, 2))
-			{	//If the phrase is defined in an event specific to the active track or to the entire project
-				dest_buffer[0] = '\0';
-				return 3;	//True
-			}
-		}
-
-		return 2;	//False
-	}
-
-	name_string = strcasestr_spec(macro, "IF_RS_SECTION_DEFINED_");	//Get a pointer to the text that would be the section name
-	if(name_string)
-	{	//If the macro is this string
-		if(eof_read_macro_string(name_string, name_buffer))
-		{	//If the phrase name was successfully parsed
-			if(eof_song_contains_event(eof_song, name_buffer, eof_selected_track, EOF_EVENT_FLAG_RS_SECTION, 2))
-			{	//If the phrase is defined in an event specific to the active track or to the entire project
-				dest_buffer[0] = '\0';
-				return 3;	//True
-			}
-		}
-
-		return 2;	//False
-	}
-
-	name_string = strcasestr_spec(macro, "IF_RS_NOTES_EXIST_BEFORE_PHRASE_");	//Get a pointer to the text that would be the phrase name
-	if(name_string)
-	{	//If the macro is this string
-		if(eof_read_macro_string(name_string, name_buffer))
-		{	//If the phrase name was successfully parsed
-			unsigned long match = eof_song_lookup_first_event(eof_song, name_buffer, eof_selected_track, EOF_EVENT_FLAG_RS_PHRASE, 2);
-			if(match < eof_song->text_events)
-			{	//If there was an instance of the specified phrase applicable to the active track (specifically or project-wide)
-				unsigned long matchpos = eof_get_text_event_pos(eof_song, match);	//Get the position of this event in milliseconds
-
-				for(ctr = 1; ctr < eof_song->tracks; ctr++)
-				{	//For each track in the project
-					if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-						continue;	//Skip non pro guitar tracks
-
-					tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-					if(tp->pgnotes)
-					{	//If there's at least normal one note in the track
-						if(tp->pgnote[0]->pos < matchpos)
-						{	//If the first normal note begins before the specified time
-							dest_buffer[0] = '\0';
-							return 3;	//True
-						}
-					}
-				}
-			}
-		}
-
-		return 2;	//False
-	}
-
-	name_string = strcasestr_spec(macro, "IF_RS_NOTES_AT_OR_AFTER_PHRASE_");	//Get a pointer to the text that would be the phrase name
-	if(name_string)
-	{	//If the macro is this string
-		if(eof_read_macro_string(name_string, name_buffer))
-		{	//If the phrase name was successfully parsed
-			for(ctr = 1; ctr < eof_song->tracks; ctr++)
-			{	//For each track in the project
-				unsigned long match;
-
-				if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-					continue;	//Skip non pro guitar tracks
-
-				match = eof_song_lookup_first_event(eof_song, name_buffer, ctr, EOF_EVENT_FLAG_RS_PHRASE, 2);
-				if(match < eof_song->text_events)
-				{	//If there was an instance of the specified phrase applicable to the track (specifically or project-wide)
-					unsigned long matchpos = eof_get_text_event_pos(eof_song, match);	//Get the position of this event in milliseconds
-
-					tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-					for(ctr2 = tp->pgnotes; ctr2 > 0; ctr2--)
-					{	//For each normal note in the track, in reverse order for better efficiency
-						if(tp->pgnote[ctr2 - 1]->pos + tp->pgnote[ctr2 - 1]->length >= matchpos)
-						{	//If the note ends at or after the specified time
-							dest_buffer[0] = '\0';
-							return 3;	//True
-						}
-					}
-				}
-			}
-		}
-
-		return 2;	//False
-	}
-
 	if(!ustricmp(macro, "IF_MIN_NOTE_DISTANCE_NOT_BEAT_OR_MEASURE_BASED"))
 	{
 		if(!eof_min_note_distance_intervals || !eof_min_note_distance)
 		{	//If the minimum note distance is not in beat or measure intervals, or the interval number is zero
 			dest_buffer[0] = '\0';
 			return 3;	//True
-		}
-
-		return 2;	//False
-	}
-
-	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_LINKNEXT"))
-	{
-		if(eof_notes_macro_pitched_slide_missing_linknext_result)
-			return eof_notes_macro_pitched_slide_missing_linknext_result;	//If this result was already found with the PREPROCESS_RS_SLIDE_CHECKS macro, return the cached result
-
-		eof_notes_macro_pitched_slide_missing_linknext[0] = '\0';	//Erase this string
-		if(!eof_music_paused)
-			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
-			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-			{	//For each normal note in the track
-				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
-				{	//For each string used in this track
-					if(tp->pgnote[notectr]->note & bitmask)
-					{	//If this string is used by the note
-						(void) eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 2, 1);		//Determine techniques used by this note (including applicable technotes using this string)
-						if((tech.slideto > 0) && !tech.linknext)
-						{	//If this string of the note slides to a fret, but does not have linknext status
-							if(ctr != eof_selected_track)
-							{	//If this isn't the active track
-								eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
-								notectr = tp->pgnotes;	//Set a condition to break from the note loop
-								break;	//Break from string loop
-							}
-							eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-							snprintf(eof_notes_macro_pitched_slide_missing_linknext, sizeof(eof_notes_macro_pitched_slide_missing_linknext) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
-							dest_buffer[0] = '\0';
-							retval = 3;	//True
-							notectr = tp->pgnotes;	//Set a condition to break from the note loop
-							break;	//Break from string loop
-						}
-					}
-				}
-			}
-			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
-		}
-
-		return retval;
-	}
-
-	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_TONE_CHANGES_ON_NOTE"))
-	{
-		unsigned long tonectr;
-
-		eof_notes_macro_note_starting_on_tone_change[0] = '\0';	//Erase this string
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(tonectr = 0; tonectr < tp->tonechanges; tonectr++)
-			{	//For each tone change in this track
-				for(notectr = 0; notectr < tp->pgnotes; notectr++)
-				{	//For each normal note in this track
-					if(tp->pgnote[notectr]->pos > tp->tonechange[tonectr].start_pos)
-						break;	//If this and all remaining notes occur after the tone change, stop checking notes for this track
-
-					if(tp->pgnote[notectr]->pos == tp->tonechange[tonectr].start_pos)
-					{	//If this note starts exactly at this tone change's timestamp
-						if(ctr != eof_selected_track)
-						{	//If this isn't the active track
-							eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
-							tonectr = tp->tonechanges;		//Trigger a condition to break out of tone loop
-							break;	//Break out of note loop
-						}
-						eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-						snprintf(eof_notes_macro_note_starting_on_tone_change, sizeof(eof_notes_macro_note_starting_on_tone_change) - 1, "%s -diff %u: pos %s (%s)", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string, tp->tonechange[tonectr].name);	//Write a string identifying the offending note
-						dest_buffer[0] = '\0';
-						retval = 3;	//True
-						break;	//Stop processing the rest of this track
-					}
-				}
-			}
-		}
-
-		return retval;
-	}
-
-	if(!ustricmp(macro, "IF_RS_NOTES_TO_SOON_AFTER_COUNT_PHRASE"))
-	{
-		if(eof_blclick_released != 0)
-		{	//If a beat marker click and drag operation is NOT in progress
-			unsigned long match = eof_song_lookup_first_event(eof_song, "COUNT", eof_selected_track, EOF_EVENT_FLAG_RS_PHRASE, 2);
-			if(match < eof_song->text_events)
-			{	//If there was an instance of the COUNT phrase applicable to the active track (specifically or project-wide)
-				unsigned num = 0, den = 0;
-				unsigned long matchbeat = eof_get_text_event_beat(eof_song, match);	//Get the beat containing the event
-
-				if(eof_get_effective_ts(eof_song, &num, &den, matchbeat, 0))
-				{	//If the time signature of the beat containing the event could be determined
-					if(matchbeat + num < eof_song->beats)
-					{	//If the beat that would be one measure further into the chart exists
-						unsigned long targetpos = eof_song->beat[matchbeat + num]->pos;	//The position of that beat
-
-						for(ctr = 1; ctr < eof_song->tracks; ctr++)
-						{	//For each track in the project
-							if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-								continue;	//Skip non pro guitar tracks
-
-							tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-							if(tp->pgnotes)
-							{	//If there's at least one normal note in the track
-								if(tp->pgnote[0]->pos < targetpos)
-								{	//If the first note begins before the specified time
-									dest_buffer[0] = '\0';
-									return 3;	//True
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-
-		return 2;	//False
-	}
-
-	if(!ustricmp(macro, "IF_RS_ONLY_ONE_TONE_CHANGE"))
-	{
-		if(tp)
-		{	//If the active track is a pro guitar track
-			eof_track_rebuild_rs_tone_names_list_strings(eof_selected_track, 1);
-			if(eof_track_rs_tone_names_list_strings_num == 1)
-			{	//If only one tone name is used
-				eof_track_destroy_rs_tone_names_list_strings();
-				dest_buffer[0] = '\0';
-				return 3;	//True
-			}
-			eof_track_destroy_rs_tone_names_list_strings();
-		}
-
-		return 2;	//False
-	}
-
-	if(!ustricmp(macro, "IF_RS_NO_DEFAULT_TONE_DEFINED"))
-	{
-		if(tp)
-		{	//If the active track is a pro guitar track, if there are no tone changes, the tone defined for the arrangement in DLCB is the one automatically in effect so no default needs to be defined
-			eof_track_rebuild_rs_tone_names_list_strings(eof_selected_track, 1);
-			if(eof_track_rs_tone_names_list_strings_num > 1)
-			{	//If multiple tones are used
-				if(tp->defaulttone[0] == '\0')
-				{
-					eof_track_destroy_rs_tone_names_list_strings();
-					dest_buffer[0] = '\0';
-					return 3;	//True
-				}
-			}
-			eof_track_destroy_rs_tone_names_list_strings();
-		}
-
-		return 2;	//False
-	}
-
-	if(!ustricmp(macro, "IF_RS_MORE_THAN_4_TONE_CHANGES"))
-	{
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			if(eof_pro_guitar_track_count_unique_tone_changes(tp) > 4)
-			{
-				dest_buffer[0] = '\0';
-				return 3;	//True
-			}
 		}
 
 		return 2;	//False
@@ -4252,258 +3880,6 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 
 		dest_buffer[0] = '\0';
 		return 3;	//True
-	}
-
-	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_NOTE_SUBCEEDS_FHP"))
-	{
-		unsigned char lowestfret, fhp;
-
-		if(eof_notes_macro_note_subceeding_fhp_result)
-			return eof_notes_macro_note_subceeding_fhp_result;	//If this result was already found with the PREPROCESS_RS_FHP_CHECKS macro, return the cached result
-
-		eof_notes_macro_note_subceeding_fhp[0] = '\0';	//Erase this string
-		if(!eof_music_paused)
-			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(ctr2 = 0; ctr2 < tp->pgnotes; ctr2++)
-			{	//For each normal note in the track
-				lowestfret = eof_pro_guitar_note_lowest_fret(tp, ctr2);	//Find the lowest used fret for the note
-				fhp = eof_pro_guitar_track_find_effective_fret_hand_position(tp, tp->pgnote[ctr2]->type, tp->pgnote[ctr2]->pos);	//Find if there's a fret hand position in effect for the note
-				if(lowestfret && fhp && (lowestfret < fhp))
-				{	//If there is a fretted string for this note, and it is below the defined FHP (if any)
-					if(ctr != eof_selected_track)
-					{	//If this isn't the active track
-						eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
-						break;	//Stop processing the rest of this track
-					}
-					eof_notes_panel_print_time(tp->pgnote[ctr2]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-					snprintf(eof_notes_macro_note_subceeding_fhp, sizeof(eof_notes_macro_note_subceeding_fhp) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[ctr2]->type, time_string);	//Write a string identifying the offending note
-					dest_buffer[0] = '\0';
-					retval = 3;	//True
-					break;	//Stop processing the rest of this track
-				}
-			}
-		}
-
-		return retval;
-	}
-
-	count_string = strcasestr_spec(macro, "IF_ACTIVE_TRACK_RS_ANY_NON_TAP_NOTE_EXCEEDS_FHP_BY_");	//Get a pointer to the text that would be the fret count
-	if(count_string)
-	{	//If the macro is this string
-		unsigned char highestfret, fhp;
-		unsigned long fretcount;
-
-		if(!eof_read_macro_number(count_string, &fretcount))
-			return 2;	//If the fret number was not successfully parsed, cancel processing of this macro
-		if(eof_notes_macro_note_exceeding_fhp_result && (fretcount == eof_notes_macro_preprocess_rs_fhp_checks_target_fret))
-			return eof_notes_macro_note_exceeding_fhp_result;	//If this result was already found with the PREPROCESS_RS_FHP_CHECKS macro, return the cached result
-
-		eof_notes_macro_note_exceeding_fhp[0] = '\0';	//Erase this string
-		if(!eof_music_paused)
-			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
-
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(ctr2 = 0; ctr2 < tp->pgnotes; ctr2++)
-			{	//For each normal note in the track
-				if(!(tp->pgnote[ctr2]->flags & EOF_PRO_GUITAR_NOTE_FLAG_TAP))
-				{	//If this isn't a note with tap status
-					highestfret = eof_pro_guitar_note_highest_fret(tp, ctr2);	//Find the highest used fret for the note
-					fhp = eof_pro_guitar_track_find_effective_fret_hand_position(tp, tp->pgnote[ctr2]->type, tp->pgnote[ctr2]->pos);	//Find if there's a fret hand position in effect for the note
-					if(highestfret && fhp && (highestfret > fhp + fretcount))
-					{	//If there is a fretted string for this note, and it is exceeds the given the defined FHP (if any) by the given amount
-						if(ctr != eof_selected_track)
-						{	//If this isn't the active track
-							eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
-							break;	//Stop processing the rest of this track
-						}
-						eof_notes_panel_print_time(tp->pgnote[ctr2]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-						snprintf(eof_notes_macro_note_exceeding_fhp, sizeof(eof_notes_macro_note_exceeding_fhp) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[ctr2]->type, time_string);	//Write a string identifying the offending note
-						dest_buffer[0] = '\0';
-						retval = 3;	//True
-						break;	//Stop processing the rest of this track
-					}
-				}
-			}
-		}
-
-		return retval;
-	}
-
-	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_END_FRET"))
-	{
-		if(eof_notes_macro_pitched_slide_missing_end_fret_result)
-			return eof_notes_macro_pitched_slide_missing_end_fret_result;	//If this result was already found with the PREPROCESS_RS_SLIDE_CHECKS macro, return the cached result
-
-		eof_notes_macro_pitched_slide_missing_end_fret[0] = '\0';	//Erase this string
-		if(!eof_music_paused)
-			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
-			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-			{	//For each normal note in the track
-				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
-				{	//For each string used in this track
-					if(tp->pgnote[notectr]->note & bitmask)
-					{	//If this string is used by the note
-						//Determine techniques used by this note (including applicable technotes using this string), do NOT assume a slide end fret if none is defined
-						unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
-						if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN))
-						{	//If the note uses slide technique on this string
-							if(tech.slideto < 0)
-							{	//If no end of slide position is actually defined
-								if(ctr != eof_selected_track)
-								{	//If this isn't the active track
-									eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
-									notectr = tp->pgnotes;	//Set a condition to break from the note loop
-									break;	//Break from string loop
-								}
-								eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-								snprintf(eof_notes_macro_pitched_slide_missing_end_fret, sizeof(eof_notes_macro_pitched_slide_missing_end_fret) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
-								dest_buffer[0] = '\0';
-								retval = 3;	//True
-								notectr = tp->pgnotes;	//Set a condition to break from the note loop
-								break;	//Break from string loop
-							}
-						}
-					}
-				}
-			}
-			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
-		}
-
-		return retval;
-	}
-
-	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_BENDS_LACK_STRENGTH_DEFINITION"))
-	{
-		if(eof_notes_macro_bend_missing_strength_result)
-			return eof_notes_macro_bend_missing_strength_result;	//If this result was already found with the PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS macro, with the same parameter, return the cached result
-
-		eof_notes_macro_bend_missing_strength[0] = '\0';	//Erase this string
-		if(!eof_music_paused)
-			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
-			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-			{	//For each normal note in the track
-				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
-				{	//For each string used in this track
-					if(tp->pgnote[notectr]->note & bitmask)
-					{	//If this string is used by the note
-						if(tp->pgnote[notectr]->frets[stringnum])
-						{	//If the string is not an open note
-							//Determine techniques used by this note (including applicable technotes using this string)
-							unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
-							if(retflags & EOF_PRO_GUITAR_NOTE_FLAG_BEND)
-							{	//If the note uses bend technique on this string
-								if((tech.bend == 0) && (tech.bend_defined == 0))
-								{	//If no bend strength is actually defined (allowing for a bend strength of zero having been defined)
-									if(ctr != eof_selected_track)
-									{	//If this isn't the active track
-										eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
-										notectr = tp->pgnotes;	//Set a condition to break from note loop
-										break;	//Break from string loop
-									}
-									eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-									snprintf(eof_notes_macro_bend_missing_strength, sizeof(eof_notes_macro_bend_missing_strength) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
-									dest_buffer[0] = '\0';
-									retval = 3;	//True
-									notectr = tp->pgnotes;	//Set a condition to break from note loop
-									break;	//Break from string loop
-								}
-							}
-						}
-					}
-				}
-			}
-			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
-		}
-
-		return retval;
-	}
-
-	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_OPEN_NOTES_BEND"))
-	{
-		if(eof_notes_macro_open_note_bend_result)
-			return eof_notes_macro_open_note_bend_result;	//If this result was already found with the PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS macro, with the same parameter, return the cached result
-
-		eof_notes_macro_open_note_bend[0] = '\0';	//Erase this string
-		if(!eof_music_paused)
-			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
-			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-			{	//For each normal note in the track
-				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
-				{	//For each string used in this track
-					if(tp->pgnote[notectr]->note & bitmask)
-					{	//If this string is used by the note
-						if(tp->pgnote[notectr]->frets[stringnum] == 0)
-						{	//If the string is an open note
-							//Determine techniques used by this note (including applicable technotes using this string)
-							unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
-							if(retflags & EOF_PRO_GUITAR_NOTE_FLAG_BEND)
-							{	//If the note uses bend technique on this string
-								if(ctr != eof_selected_track)
-								{	//If this isn't the active track
-									eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
-									notectr = tp->pgnotes;	//Set a condition to break from note loop
-									break;	//Break from string loop
-								}
-								eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-								snprintf(eof_notes_macro_open_note_bend, sizeof(eof_notes_macro_open_note_bend) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
-								dest_buffer[0] = '\0';
-								retval = 3;	//True
-								notectr = tp->pgnotes;	//Set a condition to break from note loop
-								break;	//Break from string loop
-							}
-						}
-					}
-				}
-			}
-			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
-		}
-
-		return retval;
 	}
 
 	if(!ustricmp(macro, "IF_LEFT_MOUSE_BUTTON_HELD"))
@@ -4545,34 +3921,6 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		{	//If the user has reduced the fret value shortcut bitmask from the default of all strings
 			dest_buffer[0] = '\0';
 			return 3;	//True
-		}
-
-		return 2;	//False
-	}
-
-	count_string = strcasestr_spec(macro, "IF_RS_SECTION_COUNT_REACHES_");	//Get a pointer to the text that would be the RS section count
-	if(count_string)
-	{	//If the macro is this string
-		if(eof_song)
-		{
-			unsigned long target_count = 0;
-
-			if(eof_read_macro_number(count_string, &target_count))
-			{	//If the RS section count was successfully parsed
-				for(ctr = 0; ctr < eof_song->beats; ctr++)
-				{	//For each beat in the chart
-					if(eof_song->beat[ctr]->contained_rs_section_event >= 0)
-					{	//If this beat has a Rocksmith section
-						count++;	//Update Rocksmith section instance counter
-					}
-				}
-
-				if(count >= target_count)
-				{	//If there are at least as many RS sections as were being tested for
-					dest_buffer[0] = '\0';
-					return 3;	//True
-				}
-			}
 		}
 
 		return 2;	//False
@@ -4626,253 +3974,6 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		}
 
 		return 2;	//False
-	}
-
-	count_string = strcasestr_spec(macro, "IF_ACTIVE_TRACK_ANY_FHP_EXCEEDS_");	//Get a pointer to the text that would be the FHP value
-	if(count_string)
-	{	//If the macro is this string
-		unsigned long target_fhp = 0;
-
-		eof_notes_macro_fhp_exceeding_number[0] = '\0';	//Erase this string
-		if(eof_read_macro_number(count_string, &target_fhp))
-		{	//If the fhp was successfully parsed
-			for(ctr = 1; ctr < eof_song->tracks; ctr++)
-			{	//For each track in the project
-				if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-					continue;	//Skip non pro guitar tracks
-				if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
-					continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-				tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-				for(ctr2 = 0; ctr2 < tp->handpositions; ctr2++)
-				{	//For each fret hand position in the track
-					if(tp->handposition[ctr2].end_pos + tp->capo > target_fhp)
-					{	//If the target FHP is surpassed
-							if(ctr != eof_selected_track)
-							{	//If this isn't the active track
-								eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
-								break;	//Stop processing the rest of this track
-							}
-							eof_notes_panel_print_time(tp->handposition[ctr2].start_pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-							snprintf(eof_notes_macro_fhp_exceeding_number, sizeof(eof_notes_macro_fhp_exceeding_number) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->handposition[ctr2].difficulty, time_string);	//Write a string identifying the offending FHP
-							dest_buffer[0] = '\0';
-							retval = 3;	//True
-							break;	//Stop processing the rest of this track
-						}
-					}
-				}
-			}
-
-		return retval;
-	}
-
-	count_string = strcasestr_spec(macro, "IF_ACTIVE_TRACK_RS_ANY_NOTE_EXCEEDS_FRET_");	//Get a pointer to the text that would be the fret value
-	if(count_string)
-	{	//If the macro is this string
-		unsigned long target_fret = 0;
-
-		eof_notes_macro_note_exceeding_fret[0] = '\0';	//Erase this string
-		if(eof_read_macro_number(count_string, &target_fret))
-		{	//If the fret value was successfully parsed
-			for(ctr = 1; ctr < eof_song->tracks; ctr++)
-			{	//For each track in the project
-				if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-					continue;	//Skip non pro guitar tracks
-				if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
-					continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-				tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-				for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-				{	//For each normal note in the track
-					if(eof_get_pro_guitar_note_highest_fret_value(tp->pgnote[notectr]) > target_fret)
-					{	//If this note uses a fret higher than the target
-						if(ctr != eof_selected_track)
-						{	//If this isn't the active track
-							eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
-							break;	//Stop processing the rest of this track
-						}
-						eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-						snprintf(eof_notes_macro_note_exceeding_fret, sizeof(eof_notes_macro_note_exceeding_fret) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
-						dest_buffer[0] = '\0';
-						retval = 3;	//True
-						break;	//Stop processing the rest of this track
-					}
-				}
-			}
-		}
-
-		return retval;
-	}
-
-	count_string = strcasestr_spec(macro, "IF_ACTIVE_TRACK_RS_ANY_NOTE_EXCEEDS_DIFF_");	//Get a pointer to the text that would be the difficulty number
-	if(count_string)
-	{	//If the macro is this string
-		unsigned long target_diff = 0;
-
-		eof_notes_macro_note_exceeding_diff[0] = '\0';	//Erase this string
-		if(eof_read_macro_number(count_string, &target_diff))
-		{	//If the difficulty number was successfully parsed
-			for(ctr = 1; ctr < eof_song->tracks; ctr++)
-			{	//For each track in the project
-				if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-					continue;	//Skip non pro guitar tracks
-				if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
-					continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-				tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-				for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-				{	//For each normal note in the track
-					if(tp->pgnote[notectr]->type > target_diff)
-					{	//If this note uses a difficulty higher than the target
-						if(ctr != eof_selected_track)
-						{	//If this isn't the active track
-							eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
-							break;	//Stop processing the rest of this track
-						}
-						eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-						snprintf(eof_notes_macro_note_exceeding_diff, sizeof(eof_notes_macro_note_exceeding_diff) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
-						dest_buffer[0] = '\0';
-						retval = 3;	//True
-						break;	//Stop processing the rest of this track
-					}
-				}
-			}
-		}
-
-		return retval;
-	}
-
-	count_string = strcasestr_spec(macro, "IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_");	//Get a pointer to the text that would be the fret number
-	if(count_string)
-	{	//If the macro is this string
-		unsigned long target_fret;
-
-		if(!eof_read_macro_number(count_string, &target_fret))
-			return 2;		//If the fret number was not successfully parsed, cancel processing of this macro
-		if(eof_notes_macro_slide_exceeding_fret_result && (eof_notes_macro_preprocess_rs_slide_checks_target_fret == target_fret))
-			return eof_notes_macro_slide_exceeding_fret_result;	//If this result was already found with the PREPROCESS_RS_SLIDE_CHECKS macro, with the same parameter, return the cached result
-
-		eof_notes_macro_slide_exceeding_fret[0] = '\0';	//Erase this string
-		if(!eof_music_paused)
-			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
-
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
-			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-			{	//For each normal note in the track
-				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
-				{	//For each string used in this track
-					if(tp->pgnote[notectr]->note & bitmask)
-					{	//If this string is used by the note
-						//Determine techniques used by this note (including applicable technotes using this string), do NOT assume a slide end fret if none is defined
-						unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
-						if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN | EOF_PRO_GUITAR_NOTE_FLAG_UNPITCH_SLIDE))
-						{	//If the note uses slide technique on this string
-							if(((tech.slideto > 0) && (tech.slideto > target_fret)) || ((tech.unpitchedslideto > 0) && (tech.unpitchedslideto > target_fret)))
-							{	//If a pitched or unpitched slide goes above the target fret
-								if(ctr != eof_selected_track)
-								{	//If this isn't the active track
-									eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
-									notectr = tp->pgnotes;	//Set a condition to break from note loop
-									break;	//Break from string loop
-								}
-								eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-								snprintf(eof_notes_macro_slide_exceeding_fret, sizeof(eof_notes_macro_slide_exceeding_fret) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
-								dest_buffer[0] = '\0';
-								retval = 3;	//True
-								notectr = tp->pgnotes;	//Set a condition to break from note loop
-								break;	//Break from string loop
-							}
-						}
-					}
-				}
-			}
-			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
-		}
-
-		return retval;
-	}
-
-	if(!ustricmp(macro, "IF_RS_BASS_TRACK_STRING_COUNT_EXCEEDED"))
-	{
-		if(tp)
-		{	//If the active track is a pro guitar track
-			if(tp->arrangement == EOF_BASS_ARRANGEMENT)
-			{	//If the active track is a bass arrangement
-				for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-				{	//For each normal note in the track
-					if(tp->pgnote[notectr]->note >= 16)
-					{	//If this note uses any more than the first four strings
-						dest_buffer[0] = '\0';
-						return 3;	//True
-					}
-				}
-			}
-		}
-
-		return 2;	//False
-	}
-
-	if(!ustricmp(macro, "IF_INACTIVE_TRACKS_HAVE_RS_WARNINGS"))
-	{
-		if(eof_notes_inactive_track_has_rs_warnings)
-		{
-			dest_buffer[0] = '\0';
-			return 3;	//True
-		}
-
-		return 2;	//False
-	}
-
-	if(!ustricmp(macro, "IF_INACTIVE_TRACKS_HAVE_RS_ERRORS"))
-	{
-		if(eof_notes_inactive_track_has_rs_errors)
-		{
-			dest_buffer[0] = '\0';
-			return 3;	//True
-		}
-
-		return 2;	//False
-	}
-
-	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_TECH_NOTES_LACK_TARGET"))
-	{
-		eof_notes_macro_tech_note_missing_target[0] = '\0';	//Erase this string
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(notectr = 0;  notectr < tp->technotes; notectr++)
-			{	//For each tech note in the track
-				if(!eof_pro_guitar_tech_note_overlaps_a_note(tp, notectr, tp->technote[notectr]->note, NULL))
-				{	//If this tech note doesn't overlap a note on any string
-					if(ctr != eof_selected_track)
-					{	//If this isn't the active track
-						eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
-						break;	//Stop processing the rest of this track
-					}
-					eof_notes_panel_print_time(tp->technote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-					snprintf(eof_notes_macro_tech_note_missing_target, sizeof(eof_notes_macro_tech_note_missing_target) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->technote[notectr]->type, time_string);	//Write a string identifying the offending note
-					dest_buffer[0] = '\0';
-					retval = 3;	//True
-					break;	//Stop processing the rest of this track so inactive tracks can be checked for warnings
-				}
-			}
-		}
-
-		return retval;
 	}
 
 	if(!ustricmp(macro, "IF_ANY_LYRICS_EXTEND_OUTSIDE_LINES"))
@@ -4935,160 +4036,6 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		return 2;	//False
 	}
 
-	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_TECHNIQUES_MISSING_SUSTAIN"))
-	{	//If the macro is this string
-		if(eof_notes_macro_technique_missing_sustain_result)
-			return eof_notes_macro_technique_missing_sustain_result;	//If this result was already found with the PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS macro, with the same parameter, return the cached result
-
-		eof_notes_macro_technique_missing_sustain[0] = '\0';	//Erase this string
-		if(!eof_music_paused)
-			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
-			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-			{	//For each normal note in the track
-				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
-				{	//For each string used in this track
-					if(tp->pgnote[notectr]->note & bitmask)
-					{	//If this string is used by the note
-						//Determine techniques used by this note (including applicable technotes using this string), do NOT assume a slide end fret if none is defined
-						unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 2, 1);
-
-						if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_BEND | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN | EOF_PRO_GUITAR_NOTE_FLAG_UNPITCH_SLIDE | EOF_PRO_GUITAR_NOTE_FLAG_VIBRATO | EOF_NOTE_FLAG_IS_TREMOLO))
-						{	//If this string uses any techniques that require sustain
-							if(tech.length < 5)
-							{	//If the gem for this string would export without at least 5ms of sustain (any amount of sustain less than 5ms was considered as likely to be mis-read by the game's pitch detection)
-								if(ctr != eof_selected_track)
-								{	//If this isn't the active track
-									eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
-									notectr = tp->pgnotes;	//Set a condition to break from note loop
-									break;	//Break from string loop
-								}
-								eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-								snprintf(eof_notes_macro_technique_missing_sustain, sizeof(eof_notes_macro_technique_missing_sustain) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
-								dest_buffer[0] = '\0';
-								retval = 3;	//True
-								notectr = tp->pgnotes;	//Trigger a condition to break out of the note loop to end processing the rest of this track
-								break;	//Break from string loop
-							}
-						}
-					}
-				}
-			}
-			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
-		}
-
-		return retval;
-	}
-
-	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_NOTES_NAME_MAJ_CONFLICT"))
-	{	//If the macro is this string
-		eof_notes_macro_note_name_maj_conflict[0] = '\0';	//Erase this string
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
-			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-			{	//For each normal note in the track
-				if(strstr(tp->pgnote[notectr]->name, "maj"))
-				{	//If the note is manually named to contain "maj" in lowercase
-					if(ctr != eof_selected_track)
-					{	//If this isn't the active track
-						eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
-						break;	//Break from note loop
-					}
-					eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-					snprintf(eof_notes_macro_note_name_maj_conflict, sizeof(eof_notes_macro_note_name_maj_conflict) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
-					dest_buffer[0] = '\0';
-					retval = 3;	//True
-					break;	//Break from note loop
-				}
-			}
-			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
-		}
-
-		return retval;
-	}
-
-	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_FINGER_VIOLATIONS"))
-	{	//If the macro is this string
-		unsigned char unused = 0;
-
-		eof_notes_macro_finger_violations[0] = '\0';	//Erase this string
-		for(ctr = 1; ctr < eof_song->tracks; ctr++)
-		{	//For each track in the project
-			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
-				continue;	//Skip non pro guitar tracks
-			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
-				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
-
-			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
-			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
-			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
-			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
-			{	//For each normal note in the track
-				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
-				{	//For each string used in this track
-					if(tp->pgnote[notectr]->note & bitmask)
-					{	//If this string is used by the note
-						int status = eof_pro_guitar_note_derive_string_fingering(eof_song, ctr, notectr, stringnum, &unused);
-
-						if(status < 0)
-						{	//If this string of this note was determined to have a finger or handshape violation
-							if(ctr != eof_selected_track)
-							{	//If this isn't the active track
-								eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
-								notectr = tp->pgnotes;	//Set a condition to break from note loop
-								break;	//Break from string loop
-							}
-							eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
-							snprintf(eof_notes_macro_finger_violations, sizeof(eof_notes_macro_finger_violations) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
-							dest_buffer[0] = '\0';
-							switch(status)
-							{
-								case -1:
-									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Open note has defined fingering");
-									break;
-								case -2:
-									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Defined fretting/fingering contradicts FHP");
-									break;
-								case -3:
-									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Contradicts handshape (uses string outside base)");
-									break;
-								case -4:
-									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Contradicts handshape (fret differs from base)");
-									break;
-								case -5:
-									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Contradicts handshape (fingering differs from base)");
-									break;
-							}
-							retval = 3;	//True
-							notectr = tp->pgnotes;	//Trigger a condition to break out of the note loop to end processing the rest of this track
-							break;	//Break from string loop
-						}
-					}
-				}
-			}
-			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
-		}
-
-		return retval;
-	}
-
 	//A pro guitar track is active and fingering view is in effect
 	if(!ustricmp(macro, "IF_IS_FINGERING_VIEW"))
 	{
@@ -5096,21 +4043,6 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		{
 			if(eof_fingering_view)
 			{	//If fingering view is in effect
-				dest_buffer[0] = '\0';
-				return 3;	//True
-			}
-		}
-
-		return 2;	//False
-	}
-
-	//A pro guitar track is active and dynamic difficulty is in effect
-	if(!ustricmp(macro, "IF_RS_TRACK_HAS_DYNAMIC_DIFFICULTY"))
-	{
-		if(tp)
-		{
-			if(eof_song->track[eof_selected_track]->flags & EOF_TRACK_FLAG_UNLIMITED_DIFFS)
-			{
 				dest_buffer[0] = '\0';
 				return 3;	//True
 			}
@@ -5511,6 +4443,1110 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 						}
 					}
 				}
+			}
+		}
+
+		return 2;	//False
+	}
+
+	return 0;	//Macro not supported
+}
+
+int eof_expand_notes_window_conditional_rs_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel)
+{
+	unsigned long tracknum, ctr, ctr2, notectr, stringnum, bitmask, count = 0;
+	int retval = 2;	//Consider this false unless an offending instance in the active track is found
+	char name_buffer[101];
+	char *count_string, *name_string;
+	char restore_tech_view = 0;			//If tech view is in effect, it is temporarily disabled so that the correct note set can be examined
+	EOF_PRO_GUITAR_TRACK *tp = NULL;
+	EOF_RS_TECHNIQUES tech = {0};
+	char time_string[15] = {0};
+
+	if(!macro || !dest_buffer || (dest_buffer_size < 1) || !panel)
+		return 0;	//Invalid parameters
+	if(!eof_song)
+		return 0;	//No chart loaded
+
+	if(eof_selected_beat >= eof_song->beats)
+		eof_selected_beat = 0;	//If eof_selected_beat had become invalid, select the first beat
+	tracknum = eof_song->track[eof_selected_track]->tracknum;
+	if(eof_track_is_pro_guitar_track(eof_song, eof_selected_track))
+		tp = eof_song->pro_guitar_track[tracknum];	//If the active track is a pro guitar track, cache the pointer to the track data
+
+	if((eof_log_level > 2) && !panel->logged)
+	{	//If exhaustive logging is enabled and this panel hasn't been logged since it was loaded
+		(void) snprintf(eof_log_string, sizeof(eof_log_string) - 1, "\t\t\tProcessing conditional Rocksmith Notes macro \"%s\"", macro);
+		eof_log(eof_log_string, 3);
+	}
+
+	if(!ustricmp(macro, "IF_RS_SECTIONS_DEFINED"))
+	{
+		for(ctr = 0; ctr < eof_song->beats; ctr++)
+		{	//For each beat in the chart
+			if(eof_song->beat[ctr]->contained_rs_section_event >= 0)
+			{	//If this beat has a Rocksmith section
+				dest_buffer[0] = '\0';
+				return 3;	//True
+			}
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_SEEK_POS_IS_IN_RS_SECTION"))
+	{
+		char section[50];
+
+		if(eof_lookup_rocksmith_effective_section_at_pos(eof_song, EOF_SEEK_POS, section, sizeof(section)))
+		{	//If a section name was found to be in effect at the seek position
+			dest_buffer[0] = '\0';
+			return 3;	//True
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_RS_EXPORT_ENABLED"))
+	{
+		if(eof_write_rs_files || eof_write_rs2_files)
+		{	//If either the "Save separate Rocksmith 1 files" or "Save separate Rocksmith 2 files" export preferences are enabled
+			dest_buffer[0] = '\0';
+			return 3;	//True
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_RS1_EXPORT_ENABLED"))
+	{
+		if(eof_write_rs_files)
+		{	//If the "Save separate Rocksmith 1 files" export preference is enabled
+			dest_buffer[0] = '\0';
+			return 3;	//True
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_RS2_EXPORT_ENABLED"))
+	{
+		if(eof_write_rs2_files)
+		{	//If the "Save separate Rocksmith 2 files" export preference is enabled
+			dest_buffer[0] = '\0';
+			return 3;	//True
+		}
+
+		return 2;	//False
+	}
+
+	//Test this before "IF_RS_PHRASE_DEFINED_", because the latter is a substring and would be matched
+	name_string = strcasestr_spec(macro, "IF_RS_PHRASE_DEFINED_MULTIPLE_TIMES_");	//Get a pointer to the text that would be the phrase name
+	if(name_string)
+	{	//If the macro is this string
+		char match = 0;
+		unsigned long lastmatchpos = 0, thismatchpos;
+
+		if(eof_read_macro_string(name_string, name_buffer))
+		{	//If the phrase name was successfully parsed
+			for(ctr = 0; ctr < eof_song->text_events; ctr++)
+			{	//For each event in the project
+				if(!eof_song->text_event[ctr]->track || (eof_song->text_event[ctr]->track == eof_selected_track))
+				{	//If the event applies to either all tracks or the active track
+					if(eof_song->text_event[ctr]->flags & EOF_EVENT_FLAG_RS_PHRASE)
+					{	//If the event is a Rocksmith phrase
+						if(!ustrcmp(eof_song->text_event[ctr]->text, name_buffer))
+						{	//If the event text matches the text in the macro
+							thismatchpos = eof_get_text_event_pos(eof_song, ctr);	//Get the position of this event in milliseconds
+							if(match)
+							{	//If this isn't the first matching event
+								if(lastmatchpos != thismatchpos)
+								{	//If the previous match was at a different timestamp
+									dest_buffer[0] = '\0';
+									return 3;	//True
+								}
+							}
+							match = 1;
+							lastmatchpos = thismatchpos;
+						}
+					}
+				}
+			}
+		}
+
+		return 2;	//False
+	}
+
+	name_string = strcasestr_spec(macro, "IF_RS_PHRASE_DEFINED_");	//Get a pointer to the text that would be the phrase name
+	if(name_string)
+	{	//If the macro is this string
+		if(eof_read_macro_string(name_string, name_buffer))
+		{	//If the phrase name was successfully parsed
+			if(eof_song_contains_event(eof_song, name_buffer, eof_selected_track, EOF_EVENT_FLAG_RS_PHRASE, 2))
+			{	//If the phrase is defined in an event specific to the active track or to the entire project
+				dest_buffer[0] = '\0';
+				return 3;	//True
+			}
+		}
+
+		return 2;	//False
+	}
+
+	name_string = strcasestr_spec(macro, "IF_RS_SECTION_DEFINED_");	//Get a pointer to the text that would be the section name
+	if(name_string)
+	{	//If the macro is this string
+		if(eof_read_macro_string(name_string, name_buffer))
+		{	//If the phrase name was successfully parsed
+			if(eof_song_contains_event(eof_song, name_buffer, eof_selected_track, EOF_EVENT_FLAG_RS_SECTION, 2))
+			{	//If the phrase is defined in an event specific to the active track or to the entire project
+				dest_buffer[0] = '\0';
+				return 3;	//True
+			}
+		}
+
+		return 2;	//False
+	}
+
+	name_string = strcasestr_spec(macro, "IF_RS_NOTES_EXIST_BEFORE_PHRASE_");	//Get a pointer to the text that would be the phrase name
+	if(name_string)
+	{	//If the macro is this string
+		if(eof_read_macro_string(name_string, name_buffer))
+		{	//If the phrase name was successfully parsed
+			unsigned long match = eof_song_lookup_first_event(eof_song, name_buffer, eof_selected_track, EOF_EVENT_FLAG_RS_PHRASE, 2);
+			if(match < eof_song->text_events)
+			{	//If there was an instance of the specified phrase applicable to the active track (specifically or project-wide)
+				unsigned long matchpos = eof_get_text_event_pos(eof_song, match);	//Get the position of this event in milliseconds
+
+				for(ctr = 1; ctr < eof_song->tracks; ctr++)
+				{	//For each track in the project
+					if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+						continue;	//Skip non pro guitar tracks
+
+					tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+					if(tp->pgnotes)
+					{	//If there's at least normal one note in the track
+						if(tp->pgnote[0]->pos < matchpos)
+						{	//If the first normal note begins before the specified time
+							dest_buffer[0] = '\0';
+							return 3;	//True
+						}
+					}
+				}
+			}
+		}
+
+		return 2;	//False
+	}
+
+	name_string = strcasestr_spec(macro, "IF_RS_NOTES_AT_OR_AFTER_PHRASE_");	//Get a pointer to the text that would be the phrase name
+	if(name_string)
+	{	//If the macro is this string
+		if(eof_read_macro_string(name_string, name_buffer))
+		{	//If the phrase name was successfully parsed
+			for(ctr = 1; ctr < eof_song->tracks; ctr++)
+			{	//For each track in the project
+				unsigned long match;
+
+				if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+					continue;	//Skip non pro guitar tracks
+
+				match = eof_song_lookup_first_event(eof_song, name_buffer, ctr, EOF_EVENT_FLAG_RS_PHRASE, 2);
+				if(match < eof_song->text_events)
+				{	//If there was an instance of the specified phrase applicable to the track (specifically or project-wide)
+					unsigned long matchpos = eof_get_text_event_pos(eof_song, match);	//Get the position of this event in milliseconds
+
+					tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+					for(ctr2 = tp->pgnotes; ctr2 > 0; ctr2--)
+					{	//For each normal note in the track, in reverse order for better efficiency
+						if(tp->pgnote[ctr2 - 1]->pos + tp->pgnote[ctr2 - 1]->length >= matchpos)
+						{	//If the note ends at or after the specified time
+							dest_buffer[0] = '\0';
+							return 3;	//True
+						}
+					}
+				}
+			}
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_LINKNEXT"))
+	{
+		if(eof_notes_macro_pitched_slide_missing_linknext_result)
+			return eof_notes_macro_pitched_slide_missing_linknext_result;	//If this result was already found with the PREPROCESS_RS_SLIDE_CHECKS macro, return the cached result
+
+		eof_notes_macro_pitched_slide_missing_linknext[0] = '\0';	//Erase this string
+		if(!eof_music_paused)
+			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
+			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+			{	//For each normal note in the track
+				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
+				{	//For each string used in this track
+					if(tp->pgnote[notectr]->note & bitmask)
+					{	//If this string is used by the note
+						(void) eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 2, 1);		//Determine techniques used by this note (including applicable technotes using this string)
+						if((tech.slideto > 0) && !tech.linknext)
+						{	//If this string of the note slides to a fret, but does not have linknext status
+							if(ctr != eof_selected_track)
+							{	//If this isn't the active track
+								eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+								notectr = tp->pgnotes;	//Set a condition to break from the note loop
+								break;	//Break from string loop
+							}
+							eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+							snprintf(eof_notes_macro_pitched_slide_missing_linknext, sizeof(eof_notes_macro_pitched_slide_missing_linknext) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+							dest_buffer[0] = '\0';
+							retval = 3;	//True
+							notectr = tp->pgnotes;	//Set a condition to break from the note loop
+							break;	//Break from string loop
+						}
+					}
+				}
+			}
+			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
+		}
+
+		return retval;
+	}
+
+	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_TONE_CHANGES_ON_NOTE"))
+	{
+		unsigned long tonectr;
+
+		eof_notes_macro_note_starting_on_tone_change[0] = '\0';	//Erase this string
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(tonectr = 0; tonectr < tp->tonechanges; tonectr++)
+			{	//For each tone change in this track
+				for(notectr = 0; notectr < tp->pgnotes; notectr++)
+				{	//For each normal note in this track
+					if(tp->pgnote[notectr]->pos > tp->tonechange[tonectr].start_pos)
+						break;	//If this and all remaining notes occur after the tone change, stop checking notes for this track
+
+					if(tp->pgnote[notectr]->pos == tp->tonechange[tonectr].start_pos)
+					{	//If this note starts exactly at this tone change's timestamp
+						if(ctr != eof_selected_track)
+						{	//If this isn't the active track
+							eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
+							tonectr = tp->tonechanges;		//Trigger a condition to break out of tone loop
+							break;	//Break out of note loop
+						}
+						eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+						snprintf(eof_notes_macro_note_starting_on_tone_change, sizeof(eof_notes_macro_note_starting_on_tone_change) - 1, "%s -diff %u: pos %s (%s)", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string, tp->tonechange[tonectr].name);	//Write a string identifying the offending note
+						dest_buffer[0] = '\0';
+						retval = 3;	//True
+						break;	//Stop processing the rest of this track
+					}
+				}
+			}
+		}
+
+		return retval;
+	}
+
+	if(!ustricmp(macro, "IF_RS_NOTES_TO_SOON_AFTER_COUNT_PHRASE"))
+	{
+		if(eof_blclick_released != 0)
+		{	//If a beat marker click and drag operation is NOT in progress
+			unsigned long match = eof_song_lookup_first_event(eof_song, "COUNT", eof_selected_track, EOF_EVENT_FLAG_RS_PHRASE, 2);
+			if(match < eof_song->text_events)
+			{	//If there was an instance of the COUNT phrase applicable to the active track (specifically or project-wide)
+				unsigned num = 0, den = 0;
+				unsigned long matchbeat = eof_get_text_event_beat(eof_song, match);	//Get the beat containing the event
+
+				if(eof_get_effective_ts(eof_song, &num, &den, matchbeat, 0))
+				{	//If the time signature of the beat containing the event could be determined
+					if(matchbeat + num < eof_song->beats)
+					{	//If the beat that would be one measure further into the chart exists
+						unsigned long targetpos = eof_song->beat[matchbeat + num]->pos;	//The position of that beat
+
+						for(ctr = 1; ctr < eof_song->tracks; ctr++)
+						{	//For each track in the project
+							if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+								continue;	//Skip non pro guitar tracks
+
+							tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+							if(tp->pgnotes)
+							{	//If there's at least one normal note in the track
+								if(tp->pgnote[0]->pos < targetpos)
+								{	//If the first note begins before the specified time
+									dest_buffer[0] = '\0';
+									return 3;	//True
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_RS_ONLY_ONE_TONE_CHANGE"))
+	{
+		if(tp)
+		{	//If the active track is a pro guitar track
+			eof_track_rebuild_rs_tone_names_list_strings(eof_selected_track, 1);
+			if(eof_track_rs_tone_names_list_strings_num == 1)
+			{	//If only one tone name is used
+				eof_track_destroy_rs_tone_names_list_strings();
+				dest_buffer[0] = '\0';
+				return 3;	//True
+			}
+			eof_track_destroy_rs_tone_names_list_strings();
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_RS_NO_DEFAULT_TONE_DEFINED"))
+	{
+		if(tp)
+		{	//If the active track is a pro guitar track, if there are no tone changes, the tone defined for the arrangement in DLCB is the one automatically in effect so no default needs to be defined
+			eof_track_rebuild_rs_tone_names_list_strings(eof_selected_track, 1);
+			if(eof_track_rs_tone_names_list_strings_num > 1)
+			{	//If multiple tones are used
+				if(tp->defaulttone[0] == '\0')
+				{
+					eof_track_destroy_rs_tone_names_list_strings();
+					dest_buffer[0] = '\0';
+					return 3;	//True
+				}
+			}
+			eof_track_destroy_rs_tone_names_list_strings();
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_RS_MORE_THAN_4_TONE_CHANGES"))
+	{
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			if(eof_pro_guitar_track_count_unique_tone_changes(tp) > 4)
+			{
+				dest_buffer[0] = '\0';
+				return 3;	//True
+			}
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_NOTE_SUBCEEDS_FHP"))
+	{
+		unsigned char lowestfret, fhp;
+
+		if(eof_notes_macro_note_subceeding_fhp_result)
+			return eof_notes_macro_note_subceeding_fhp_result;	//If this result was already found with the PREPROCESS_RS_FHP_CHECKS macro, return the cached result
+
+		eof_notes_macro_note_subceeding_fhp[0] = '\0';	//Erase this string
+		if(!eof_music_paused)
+			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(ctr2 = 0; ctr2 < tp->pgnotes; ctr2++)
+			{	//For each normal note in the track
+				lowestfret = eof_pro_guitar_note_lowest_fret(tp, ctr2);	//Find the lowest used fret for the note
+				fhp = eof_pro_guitar_track_find_effective_fret_hand_position(tp, tp->pgnote[ctr2]->type, tp->pgnote[ctr2]->pos);	//Find if there's a fret hand position in effect for the note
+				if(lowestfret && fhp && (lowestfret < fhp))
+				{	//If there is a fretted string for this note, and it is below the defined FHP (if any)
+					if(ctr != eof_selected_track)
+					{	//If this isn't the active track
+						eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
+						break;	//Stop processing the rest of this track
+					}
+					eof_notes_panel_print_time(tp->pgnote[ctr2]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+					snprintf(eof_notes_macro_note_subceeding_fhp, sizeof(eof_notes_macro_note_subceeding_fhp) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[ctr2]->type, time_string);	//Write a string identifying the offending note
+					dest_buffer[0] = '\0';
+					retval = 3;	//True
+					break;	//Stop processing the rest of this track
+				}
+			}
+		}
+
+		return retval;
+	}
+
+	count_string = strcasestr_spec(macro, "IF_ACTIVE_TRACK_RS_ANY_NON_TAP_NOTE_EXCEEDS_FHP_BY_");	//Get a pointer to the text that would be the fret count
+	if(count_string)
+	{	//If the macro is this string
+		unsigned char highestfret, fhp;
+		unsigned long fretcount;
+
+		if(!eof_read_macro_number(count_string, &fretcount))
+			return 2;	//If the fret number was not successfully parsed, cancel processing of this macro
+		if(eof_notes_macro_note_exceeding_fhp_result && (fretcount == eof_notes_macro_preprocess_rs_fhp_checks_target_fret))
+			return eof_notes_macro_note_exceeding_fhp_result;	//If this result was already found with the PREPROCESS_RS_FHP_CHECKS macro, return the cached result
+
+		eof_notes_macro_note_exceeding_fhp[0] = '\0';	//Erase this string
+		if(!eof_music_paused)
+			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
+
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(ctr2 = 0; ctr2 < tp->pgnotes; ctr2++)
+			{	//For each normal note in the track
+				if(!(tp->pgnote[ctr2]->flags & EOF_PRO_GUITAR_NOTE_FLAG_TAP))
+				{	//If this isn't a note with tap status
+					highestfret = eof_pro_guitar_note_highest_fret(tp, ctr2);	//Find the highest used fret for the note
+					fhp = eof_pro_guitar_track_find_effective_fret_hand_position(tp, tp->pgnote[ctr2]->type, tp->pgnote[ctr2]->pos);	//Find if there's a fret hand position in effect for the note
+					if(highestfret && fhp && (highestfret > fhp + fretcount))
+					{	//If there is a fretted string for this note, and it is exceeds the given the defined FHP (if any) by the given amount
+						if(ctr != eof_selected_track)
+						{	//If this isn't the active track
+							eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
+							break;	//Stop processing the rest of this track
+						}
+						eof_notes_panel_print_time(tp->pgnote[ctr2]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+						snprintf(eof_notes_macro_note_exceeding_fhp, sizeof(eof_notes_macro_note_exceeding_fhp) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[ctr2]->type, time_string);	//Write a string identifying the offending note
+						dest_buffer[0] = '\0';
+						retval = 3;	//True
+						break;	//Stop processing the rest of this track
+					}
+				}
+			}
+		}
+
+		return retval;
+	}
+
+	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_END_FRET"))
+	{
+		if(eof_notes_macro_pitched_slide_missing_end_fret_result)
+			return eof_notes_macro_pitched_slide_missing_end_fret_result;	//If this result was already found with the PREPROCESS_RS_SLIDE_CHECKS macro, return the cached result
+
+		eof_notes_macro_pitched_slide_missing_end_fret[0] = '\0';	//Erase this string
+		if(!eof_music_paused)
+			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
+			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+			{	//For each normal note in the track
+				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
+				{	//For each string used in this track
+					if(tp->pgnote[notectr]->note & bitmask)
+					{	//If this string is used by the note
+						//Determine techniques used by this note (including applicable technotes using this string), do NOT assume a slide end fret if none is defined
+						unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
+						if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN))
+						{	//If the note uses slide technique on this string
+							if(tech.slideto < 0)
+							{	//If no end of slide position is actually defined
+								if(ctr != eof_selected_track)
+								{	//If this isn't the active track
+									eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+									notectr = tp->pgnotes;	//Set a condition to break from the note loop
+									break;	//Break from string loop
+								}
+								eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+								snprintf(eof_notes_macro_pitched_slide_missing_end_fret, sizeof(eof_notes_macro_pitched_slide_missing_end_fret) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+								dest_buffer[0] = '\0';
+								retval = 3;	//True
+								notectr = tp->pgnotes;	//Set a condition to break from the note loop
+								break;	//Break from string loop
+							}
+						}
+					}
+				}
+			}
+			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
+		}
+
+		return retval;
+	}
+
+	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_BENDS_LACK_STRENGTH_DEFINITION"))
+	{
+		if(eof_notes_macro_bend_missing_strength_result)
+			return eof_notes_macro_bend_missing_strength_result;	//If this result was already found with the PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS macro, with the same parameter, return the cached result
+
+		eof_notes_macro_bend_missing_strength[0] = '\0';	//Erase this string
+		if(!eof_music_paused)
+			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
+			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+			{	//For each normal note in the track
+				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
+				{	//For each string used in this track
+					if(tp->pgnote[notectr]->note & bitmask)
+					{	//If this string is used by the note
+						if(tp->pgnote[notectr]->frets[stringnum])
+						{	//If the string is not an open note
+							//Determine techniques used by this note (including applicable technotes using this string)
+							unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
+							if(retflags & EOF_PRO_GUITAR_NOTE_FLAG_BEND)
+							{	//If the note uses bend technique on this string
+								if((tech.bend == 0) && (tech.bend_defined == 0))
+								{	//If no bend strength is actually defined (allowing for a bend strength of zero having been defined)
+									if(ctr != eof_selected_track)
+									{	//If this isn't the active track
+										eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+										notectr = tp->pgnotes;	//Set a condition to break from note loop
+										break;	//Break from string loop
+									}
+									eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+									snprintf(eof_notes_macro_bend_missing_strength, sizeof(eof_notes_macro_bend_missing_strength) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+									dest_buffer[0] = '\0';
+									retval = 3;	//True
+									notectr = tp->pgnotes;	//Set a condition to break from note loop
+									break;	//Break from string loop
+								}
+							}
+						}
+					}
+				}
+			}
+			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
+		}
+
+		return retval;
+	}
+
+	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_OPEN_NOTES_BEND"))
+	{
+		if(eof_notes_macro_open_note_bend_result)
+			return eof_notes_macro_open_note_bend_result;	//If this result was already found with the PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS macro, with the same parameter, return the cached result
+
+		eof_notes_macro_open_note_bend[0] = '\0';	//Erase this string
+		if(!eof_music_paused)
+			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
+			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+			{	//For each normal note in the track
+				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
+				{	//For each string used in this track
+					if(tp->pgnote[notectr]->note & bitmask)
+					{	//If this string is used by the note
+						if(tp->pgnote[notectr]->frets[stringnum] == 0)
+						{	//If the string is an open note
+							//Determine techniques used by this note (including applicable technotes using this string)
+							unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
+							if(retflags & EOF_PRO_GUITAR_NOTE_FLAG_BEND)
+							{	//If the note uses bend technique on this string
+								if(ctr != eof_selected_track)
+								{	//If this isn't the active track
+									eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+									notectr = tp->pgnotes;	//Set a condition to break from note loop
+									break;	//Break from string loop
+								}
+								eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+								snprintf(eof_notes_macro_open_note_bend, sizeof(eof_notes_macro_open_note_bend) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+								dest_buffer[0] = '\0';
+								retval = 3;	//True
+								notectr = tp->pgnotes;	//Set a condition to break from note loop
+								break;	//Break from string loop
+							}
+						}
+					}
+				}
+			}
+			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
+		}
+
+		return retval;
+	}
+
+	count_string = strcasestr_spec(macro, "IF_RS_SECTION_COUNT_REACHES_");	//Get a pointer to the text that would be the RS section count
+	if(count_string)
+	{	//If the macro is this string
+		if(eof_song)
+		{
+			unsigned long target_count = 0;
+
+			if(eof_read_macro_number(count_string, &target_count))
+			{	//If the RS section count was successfully parsed
+				for(ctr = 0; ctr < eof_song->beats; ctr++)
+				{	//For each beat in the chart
+					if(eof_song->beat[ctr]->contained_rs_section_event >= 0)
+					{	//If this beat has a Rocksmith section
+						count++;	//Update Rocksmith section instance counter
+					}
+				}
+
+				if(count >= target_count)
+				{	//If there are at least as many RS sections as were being tested for
+					dest_buffer[0] = '\0';
+					return 3;	//True
+				}
+			}
+		}
+
+		return 2;	//False
+	}
+
+	count_string = strcasestr_spec(macro, "IF_ACTIVE_TRACK_RS_ANY_FHP_EXCEEDS_");	//Get a pointer to the text that would be the FHP value
+	if(count_string)
+	{	//If the macro is this string
+		unsigned long target_fhp = 0;
+
+		eof_notes_macro_fhp_exceeding_number[0] = '\0';	//Erase this string
+		if(eof_read_macro_number(count_string, &target_fhp))
+		{	//If the fhp was successfully parsed
+			for(ctr = 1; ctr < eof_song->tracks; ctr++)
+			{	//For each track in the project
+				if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+					continue;	//Skip non pro guitar tracks
+				if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+					continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+				tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+				for(ctr2 = 0; ctr2 < tp->handpositions; ctr2++)
+				{	//For each fret hand position in the track
+					if(tp->handposition[ctr2].end_pos + tp->capo > target_fhp)
+					{	//If the target FHP is surpassed
+							if(ctr != eof_selected_track)
+							{	//If this isn't the active track
+								eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
+								break;	//Stop processing the rest of this track
+							}
+							eof_notes_panel_print_time(tp->handposition[ctr2].start_pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+							snprintf(eof_notes_macro_fhp_exceeding_number, sizeof(eof_notes_macro_fhp_exceeding_number) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->handposition[ctr2].difficulty, time_string);	//Write a string identifying the offending FHP
+							dest_buffer[0] = '\0';
+							retval = 3;	//True
+							break;	//Stop processing the rest of this track
+						}
+					}
+				}
+			}
+
+		return retval;
+	}
+
+	count_string = strcasestr_spec(macro, "IF_ACTIVE_TRACK_RS_ANY_NOTE_EXCEEDS_FRET_");	//Get a pointer to the text that would be the fret value
+	if(count_string)
+	{	//If the macro is this string
+		unsigned long target_fret = 0;
+
+		eof_notes_macro_note_exceeding_fret[0] = '\0';	//Erase this string
+		if(eof_read_macro_number(count_string, &target_fret))
+		{	//If the fret value was successfully parsed
+			for(ctr = 1; ctr < eof_song->tracks; ctr++)
+			{	//For each track in the project
+				if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+					continue;	//Skip non pro guitar tracks
+				if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+					continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+				tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+				for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+				{	//For each normal note in the track
+					if(eof_get_pro_guitar_note_highest_fret_value(tp->pgnote[notectr]) > target_fret)
+					{	//If this note uses a fret higher than the target
+						if(ctr != eof_selected_track)
+						{	//If this isn't the active track
+							eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
+							break;	//Stop processing the rest of this track
+						}
+						eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+						snprintf(eof_notes_macro_note_exceeding_fret, sizeof(eof_notes_macro_note_exceeding_fret) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+						dest_buffer[0] = '\0';
+						retval = 3;	//True
+						break;	//Stop processing the rest of this track
+					}
+				}
+			}
+		}
+
+		return retval;
+	}
+
+	count_string = strcasestr_spec(macro, "IF_ACTIVE_TRACK_RS_ANY_NOTE_EXCEEDS_DIFF_");	//Get a pointer to the text that would be the difficulty number
+	if(count_string)
+	{	//If the macro is this string
+		unsigned long target_diff = 0;
+
+		eof_notes_macro_note_exceeding_diff[0] = '\0';	//Erase this string
+		if(eof_read_macro_number(count_string, &target_diff))
+		{	//If the difficulty number was successfully parsed
+			for(ctr = 1; ctr < eof_song->tracks; ctr++)
+			{	//For each track in the project
+				if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+					continue;	//Skip non pro guitar tracks
+				if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+					continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+				tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+				for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+				{	//For each normal note in the track
+					if(tp->pgnote[notectr]->type > target_diff)
+					{	//If this note uses a difficulty higher than the target
+						if(ctr != eof_selected_track)
+						{	//If this isn't the active track
+							eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
+							break;	//Stop processing the rest of this track
+						}
+						eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+						snprintf(eof_notes_macro_note_exceeding_diff, sizeof(eof_notes_macro_note_exceeding_diff) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+						dest_buffer[0] = '\0';
+						retval = 3;	//True
+						break;	//Stop processing the rest of this track
+					}
+				}
+			}
+		}
+
+		return retval;
+	}
+
+	count_string = strcasestr_spec(macro, "IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_");	//Get a pointer to the text that would be the fret number
+	if(count_string)
+	{	//If the macro is this string
+		unsigned long target_fret;
+
+		if(!eof_read_macro_number(count_string, &target_fret))
+			return 2;		//If the fret number was not successfully parsed, cancel processing of this macro
+		if(eof_notes_macro_slide_exceeding_fret_result && (eof_notes_macro_preprocess_rs_slide_checks_target_fret == target_fret))
+			return eof_notes_macro_slide_exceeding_fret_result;	//If this result was already found with the PREPROCESS_RS_SLIDE_CHECKS macro, with the same parameter, return the cached result
+
+		eof_notes_macro_slide_exceeding_fret[0] = '\0';	//Erase this string
+		if(!eof_music_paused)
+			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
+
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_errors && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith errors have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
+			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+			{	//For each normal note in the track
+				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
+				{	//For each string used in this track
+					if(tp->pgnote[notectr]->note & bitmask)
+					{	//If this string is used by the note
+						//Determine techniques used by this note (including applicable technotes using this string), do NOT assume a slide end fret if none is defined
+						unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 4, 1);
+						if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN | EOF_PRO_GUITAR_NOTE_FLAG_UNPITCH_SLIDE))
+						{	//If the note uses slide technique on this string
+							if(((tech.slideto > 0) && (tech.slideto > target_fret)) || ((tech.unpitchedslideto > 0) && (tech.unpitchedslideto > target_fret)))
+							{	//If a pitched or unpitched slide goes above the target fret
+								if(ctr != eof_selected_track)
+								{	//If this isn't the active track
+									eof_notes_inactive_track_has_rs_errors = 1;	//Track that an inactive track has a Rocksmith error
+									notectr = tp->pgnotes;	//Set a condition to break from note loop
+									break;	//Break from string loop
+								}
+								eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+								snprintf(eof_notes_macro_slide_exceeding_fret, sizeof(eof_notes_macro_slide_exceeding_fret) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+								dest_buffer[0] = '\0';
+								retval = 3;	//True
+								notectr = tp->pgnotes;	//Set a condition to break from note loop
+								break;	//Break from string loop
+							}
+						}
+					}
+				}
+			}
+			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
+		}
+
+		return retval;
+	}
+
+	if(!ustricmp(macro, "IF_RS_BASS_TRACK_STRING_COUNT_EXCEEDED"))
+	{
+		if(tp)
+		{	//If the active track is a pro guitar track
+			if(tp->arrangement == EOF_BASS_ARRANGEMENT)
+			{	//If the active track is a bass arrangement
+				for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+				{	//For each normal note in the track
+					if(tp->pgnote[notectr]->note >= 16)
+					{	//If this note uses any more than the first four strings
+						dest_buffer[0] = '\0';
+						return 3;	//True
+					}
+				}
+			}
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_INACTIVE_TRACKS_HAVE_RS_WARNINGS"))
+	{
+		if(eof_notes_inactive_track_has_rs_warnings)
+		{
+			dest_buffer[0] = '\0';
+			return 3;	//True
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_INACTIVE_TRACKS_HAVE_RS_ERRORS"))
+	{
+		if(eof_notes_inactive_track_has_rs_errors)
+		{
+			dest_buffer[0] = '\0';
+			return 3;	//True
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_TECH_NOTES_LACK_TARGET"))
+	{
+		eof_notes_macro_tech_note_missing_target[0] = '\0';	//Erase this string
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->technotes; notectr++)
+			{	//For each tech note in the track
+				if(!eof_pro_guitar_tech_note_overlaps_a_note(tp, notectr, tp->technote[notectr]->note, NULL))
+				{	//If this tech note doesn't overlap a note on any string
+					if(ctr != eof_selected_track)
+					{	//If this isn't the active track
+						eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+						break;	//Stop processing the rest of this track
+					}
+					eof_notes_panel_print_time(tp->technote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+					snprintf(eof_notes_macro_tech_note_missing_target, sizeof(eof_notes_macro_tech_note_missing_target) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->technote[notectr]->type, time_string);	//Write a string identifying the offending note
+					dest_buffer[0] = '\0';
+					retval = 3;	//True
+					break;	//Stop processing the rest of this track so inactive tracks can be checked for warnings
+				}
+			}
+		}
+
+		return retval;
+	}
+
+	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_TECHNIQUES_MISSING_SUSTAIN"))
+	{	//If the macro is this string
+		if(eof_notes_macro_technique_missing_sustain_result)
+			return eof_notes_macro_technique_missing_sustain_result;	//If this result was already found with the PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS macro, with the same parameter, return the cached result
+
+		eof_notes_macro_technique_missing_sustain[0] = '\0';	//Erase this string
+		if(!eof_music_paused)
+			return 2;	//If the chart is not paused, cancel processing of this processing intensive macro
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
+			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+			{	//For each normal note in the track
+				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
+				{	//For each string used in this track
+					if(tp->pgnote[notectr]->note & bitmask)
+					{	//If this string is used by the note
+						//Determine techniques used by this note (including applicable technotes using this string), do NOT assume a slide end fret if none is defined
+						unsigned long retflags = eof_get_rs_techniques(eof_song, ctr, notectr, stringnum, &tech, 2, 1);
+
+						if(retflags & (EOF_PRO_GUITAR_NOTE_FLAG_BEND | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_UP | EOF_PRO_GUITAR_NOTE_FLAG_SLIDE_DOWN | EOF_PRO_GUITAR_NOTE_FLAG_UNPITCH_SLIDE | EOF_PRO_GUITAR_NOTE_FLAG_VIBRATO | EOF_NOTE_FLAG_IS_TREMOLO))
+						{	//If this string uses any techniques that require sustain
+							if(tech.length < 5)
+							{	//If the gem for this string would export without at least 5ms of sustain (any amount of sustain less than 5ms was considered as likely to be mis-read by the game's pitch detection)
+								if(ctr != eof_selected_track)
+								{	//If this isn't the active track
+									eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+									notectr = tp->pgnotes;	//Set a condition to break from note loop
+									break;	//Break from string loop
+								}
+								eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+								snprintf(eof_notes_macro_technique_missing_sustain, sizeof(eof_notes_macro_technique_missing_sustain) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+								dest_buffer[0] = '\0';
+								retval = 3;	//True
+								notectr = tp->pgnotes;	//Trigger a condition to break out of the note loop to end processing the rest of this track
+								break;	//Break from string loop
+							}
+						}
+					}
+				}
+			}
+			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
+		}
+
+		return retval;
+	}
+
+	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_NOTES_NAME_MAJ_CONFLICT"))
+	{	//If the macro is this string
+		eof_notes_macro_note_name_maj_conflict[0] = '\0';	//Erase this string
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
+			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+			{	//For each normal note in the track
+				if(strstr(tp->pgnote[notectr]->name, "maj"))
+				{	//If the note is manually named to contain "maj" in lowercase
+					if(ctr != eof_selected_track)
+					{	//If this isn't the active track
+						eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+						break;	//Break from note loop
+					}
+					eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+					snprintf(eof_notes_macro_note_name_maj_conflict, sizeof(eof_notes_macro_note_name_maj_conflict) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+					dest_buffer[0] = '\0';
+					retval = 3;	//True
+					break;	//Break from note loop
+				}
+			}
+			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
+		}
+
+		return retval;
+	}
+
+	if(!ustricmp(macro, "IF_ACTIVE_TRACK_RS_ANY_FINGER_VIOLATIONS"))
+	{	//If the macro is this string
+		unsigned char unused = 0;
+
+		eof_notes_macro_finger_violations[0] = '\0';	//Erase this string
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_pro_guitar_track(eof_song, ctr))
+				continue;	//Skip non pro guitar tracks
+			if(eof_notes_inactive_track_has_rs_warnings && (ctr != eof_selected_track))
+				continue;	//If any Rocksmith warnings have already been found for inactive tracks, and this isn't the active track, skip processing it
+
+			restore_tech_view = eof_menu_track_get_tech_view_state(eof_song, ctr);
+			eof_menu_track_set_tech_view_state(eof_song, ctr, 0);	//Disable tech view if applicable
+			tp = eof_song->pro_guitar_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(notectr = 0;  notectr < tp->pgnotes; notectr++)
+			{	//For each normal note in the track
+				for(stringnum = 0, bitmask = 1; stringnum < tp->numstrings; stringnum++, bitmask <<= 1)
+				{	//For each string used in this track
+					if(tp->pgnote[notectr]->note & bitmask)
+					{	//If this string is used by the note
+						int status = eof_pro_guitar_note_derive_string_fingering(eof_song, ctr, notectr, stringnum, &unused);
+
+						if(status < 0)
+						{	//If this string of this note was determined to have a finger or handshape violation
+							if(ctr != eof_selected_track)
+							{	//If this isn't the active track
+								eof_notes_inactive_track_has_rs_warnings = 1;	//Track that an inactive track has a Rocksmith warning
+								notectr = tp->pgnotes;	//Set a condition to break from note loop
+								break;	//Break from string loop
+							}
+							eof_notes_panel_print_time(tp->pgnote[notectr]->pos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+							snprintf(eof_notes_macro_finger_violations, sizeof(eof_notes_macro_finger_violations) - 1, "%s - diff %u : pos %s", eof_song->track[ctr]->name, tp->pgnote[notectr]->type, time_string);	//Write a string identifying the offending note
+							dest_buffer[0] = '\0';
+							switch(status)
+							{
+								case -1:
+									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Open note has defined fingering");
+									break;
+								case -2:
+									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Defined fretting/fingering contradicts FHP");
+									break;
+								case -3:
+									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Contradicts handshape (uses string outside base)");
+									break;
+								case -4:
+									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Contradicts handshape (fret differs from base)");
+									break;
+								case -5:
+									snprintf(eof_notes_macro_finger_violations_reason, sizeof(eof_notes_macro_finger_violations_reason) - 1, "Contradicts handshape (fingering differs from base)");
+									break;
+							}
+							retval = 3;	//True
+							notectr = tp->pgnotes;	//Trigger a condition to break out of the note loop to end processing the rest of this track
+							break;	//Break from string loop
+						}
+					}
+				}
+			}
+			eof_menu_track_set_tech_view_state(eof_song, ctr, restore_tech_view);	//Re-enable tech view if applicable
+		}
+
+		return retval;
+	}
+
+	//A pro guitar track is active and dynamic difficulty is in effect
+	if(!ustricmp(macro, "IF_RS_TRACK_HAS_DYNAMIC_DIFFICULTY"))
+	{
+		if(tp)
+		{
+			if(eof_song->track[eof_selected_track]->flags & EOF_TRACK_FLAG_UNLIMITED_DIFFS)
+			{
+				dest_buffer[0] = '\0';
+				return 3;	//True
 			}
 		}
 
