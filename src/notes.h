@@ -79,17 +79,24 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	//Returns 2 if the macro is a conditional test that evaluates as false, which signals that the all content from the macro until the end of the line or next %ENDIF% instance is to be skipped
 	//Returns 3 if the macro is a conditional test that evaluates as true, in which case the destination buffer is emptied
 	//Returns zero on error or if no matching string is found for the macro
+	//To improve performance by reducing the number of string comparisons needed to make a match, macros are searched for substrings and passed to other macro processing functions in this order:
+	//	Those beginning with "%IF_" are processed by eof_expand_notes_window_conditional_macro()
+	//	Those containing "SEEK_" are processed by eof_expand_notes_window_seek_macro()
+	//	Those containing "_RS" are processed by eof_expand_notes_window_rs_macro()
+	//	Those containing "_LYRIC" are processed by eof_expand_notes_window_lyric_macro()
 int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);
 	//Used to process macros beginning with "IF_", to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for non comparison macros
 	//Some of the more processing intensive tests using eof_get_rs_techniques() or eof_pro_guitar_track_find_effective_fret_hand_position() on every examined note will return false if the chart is not paused, so the tests themselves don't cause the program to lag and affect playback
 int eof_expand_notes_window_conditional_rs_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);
 	//Used to process conditional macros containing "_RS", to split eof_expand_notes_window_conditional_macro() up and to skip all of these string comparisons for unrelated macros
+int eof_expand_notes_window_conditional_track_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);
+	//Used to process conditional macros containing "_TRACK" (excluding any processed by eof_expand_notes_window_conditional_rs_macro()), to split eof_expand_notes_window_conditional_macro() up and to skip all of these string comparisons for unrelated macros
 int eof_expand_notes_window_seek_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);
 	//Used to process macros containing "SEEK_", to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for unrelated macros
 int eof_expand_notes_window_rs_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);
-	//Used to process macros containing "RS_", to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for unrelated macros
+	//Used to process macros containing "RS_" (excluding any processed by eof_expand_notes_window_seek_macro()), to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for unrelated macros
 int eof_expand_notes_window_lyric_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);
-	//Used to process macros containing "_LYRIC", to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for unrelated macros
+	//Used to process macros containing "_LYRIC" (excluding any processed by eof_expand_notes_window_seek_macro() or eof_expand_notes_window_rs_macro()), to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for unrelated macros
 int eof_read_macro_color(char *string, int *color);
 	//Accepts a string and performs a comparison against known color names
 	//If a match is found, *color is set to the appropriate Allegro color
