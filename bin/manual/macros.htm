@@ -89,7 +89,7 @@ An even more complicated use of conditional macros is printing text when the con
 <table border="1" cellpadding="3">
 <tbody>
 <tr>
-<td><b>%COUNT_NOTES_SELECTED%</b> <b>%IF_IS_VOCAL_TRACK%</b>Lyrics<b>%ELSE%</b>Notes<b>%ENDIF%</b> are selected.</td>
+<td><b>%SELECTED_NOTE_COUNT%</b> <b>%IF_IS_VOCAL_TRACK%</b>Lyrics<b>%ELSE%</b>Notes<b>%ENDIF%</b> are selected.</td>
 </tr>
 </tbody>
 </table>
@@ -1290,7 +1290,7 @@ These macros are "expanded" into (replaced with) appropriate text which is print
 <td>Prints the number of the note that is at the seek position and would be altered by various modifications in Feedback input mode.  If Feedback input mode is not in use or if the seek position is not at a note position, "None" is printed.</td>
 </tr>
 <tr>
-<td>%COUNT_NOTES_SELECTED%</td>
+<td>%SELECTED_NOTE_COUNT%</td>
 <td>Prints the number of selected notes that are in the active track difficulty.</td>
 </tr>
 <tr>

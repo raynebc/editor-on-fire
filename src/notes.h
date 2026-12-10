@@ -84,6 +84,7 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	//	Those containing "SEEK_" are processed by eof_expand_notes_window_seek_macro()
 	//	Those containing "_RS" are processed by eof_expand_notes_window_rs_macro()
 	//	Those containing "_LYRIC" are processed by eof_expand_notes_window_lyric_macro()
+	//	Those containing "_COUNT" are processed by eof_expand_notes_window_count_macro()
 int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);
 	//Used to process macros beginning with "IF_", to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for non comparison macros
 	//Some of the more processing intensive tests using eof_get_rs_techniques() or eof_pro_guitar_track_find_effective_fret_hand_position() on every examined note will return false if the chart is not paused, so the tests themselves don't cause the program to lag and affect playback
@@ -97,6 +98,8 @@ int eof_expand_notes_window_rs_macro(char *macro, char *dest_buffer, unsigned lo
 	//Used to process macros containing "RS_" (excluding any processed by eof_expand_notes_window_seek_macro()), to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for unrelated macros
 int eof_expand_notes_window_lyric_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);
 	//Used to process macros containing "_LYRIC" (excluding any processed by eof_expand_notes_window_seek_macro() or eof_expand_notes_window_rs_macro()), to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for unrelated macros
+int eof_expand_notes_window_count_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);
+	//Used to process macros containing "_COUNT" (excluding any processed by eof_expand_notes_window_seek_macro(), eof_expand_notes_window_rs_macro() or eof_expand_notes_window_lyric_macro()), to split eof_expand_notes_window_macro() up and to skip all of these string comparisons for unrelated macros
 int eof_read_macro_color(char *string, int *color);
 	//Accepts a string and performs a comparison against known color names
 	//If a match is found, *color is set to the appropriate Allegro color
