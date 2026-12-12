@@ -3795,6 +3795,8 @@ assert(anchorlist != NULL);	//This would mean eof_add_to_tempo_list() failed
 
 					if(event_realtime != sp->beat[k]->pos)
 					{	//If the event is not on a beat position, it will be added as a floating text event
+						(void) snprintf(eof_log_string, sizeof(eof_log_string) - 1, "\t\t\tTrack-specific text event (deltapos=%lu, pos=%lu, text=\"%s\")", event_miditime, event_realtime, eof_import_events[i]->event[j]->text);
+						eof_log(eof_log_string, 2);
 						eof_log("\t\t\t\t!This text event is being added as a floating (off-beat) text event", 1);
 						flags = EOF_EVENT_FLAG_FLOATING_POS;	//The call to eof_song_add_text_event() will receive this as a floating text event
 						pos = event_realtime;					//with a millisecond timestamp instead of an assigned beat index

@@ -82,7 +82,7 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	//To improve performance by reducing the number of string comparisons needed to make a match, macros are searched for substrings and passed to other macro processing functions in this order:
 	//	Those beginning with "%IF_" are processed by eof_expand_notes_window_conditional_macro()
 	//	Those containing "SEEK_" are processed by eof_expand_notes_window_seek_macro()
-	//	Those containing "_RS" are processed by eof_expand_notes_window_rs_macro()
+	//	Those containing "RS_" are processed by eof_expand_notes_window_rs_macro()
 	//	Those containing "_LYRIC" are processed by eof_expand_notes_window_lyric_macro()
 	//	Those containing "_COUNT" are processed by eof_expand_notes_window_count_macro()
 int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel);

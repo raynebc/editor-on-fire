@@ -3598,7 +3598,7 @@ void eof_enforce_midi_section_endings(int silent)
 				}
 				for(ctr = 0; ctr < *sectioncount; ctr++)
 				{	//For each instance of this type of section in the track
-					if(phrase[ctr].start_pos <= endpos + 1)
+					if(phrase[ctr].start_pos == endpos + 1)
 					{	//If this instance would start 1ms after the instance being considered for modification
 						cant_resize = 1;	//Don't corrupt the sections by causing them to overlap
 					}

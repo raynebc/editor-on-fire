@@ -29,10 +29,13 @@ int eof_song_qsort_events(const void * e1, const void * e2);
 	//Requires that eof_song_qsort_events_ptr has been set to the song structure whose events are being sorted
 unsigned long eof_song_lookup_first_event(EOF_SONG *sp, const char *text, unsigned long track, unsigned long flags, unsigned char track_specific);
 	//Returns the index number of the first event matching the specified string exactly (case sensitive), or ULONG_MAX if no such event is found or upon error
-	// and whose flags ANDED with the specified flags is nonzero (ie. for checking for existing of a RS phrase, use a flags value of all bits set to search for any event type)
+	// and whose flags ANDED with the specified flags is nonzero (ie. for checking for existing of a RS phrase, or use a flags value of all bits set to search for any event type)
 	//If the event's flags is already 0, it will not be filtered out
 	//If track_specific is 1, only events with a matching track number value are checked for comparison, otherwise all events are checked
 	//If track_specific is 2, the event must either be in the specified track or applicable to all tracks in order to match
+unsigned long eof_song_lookup_first_event_pos(EOF_SONG *sp, const char *text, unsigned long track, unsigned long flags, unsigned char track_specific);
+	//Uses eof_song_lookup_first_event() to determine and return the millisecond position of the first match using the specified criteria
+	//Returns ULONG_MAX if there is no result, or upon error
 char eof_song_contains_event(EOF_SONG *sp, const char *text, unsigned long track, unsigned long flags, unsigned char track_specific);
 	//Uses eof_song_lookup_first_event() to determine whether there is at least one event matching the specified criteria (the event text is case sensitive)
 	//Returns nonzero if there is at least one such event

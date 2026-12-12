@@ -85,6 +85,7 @@ char eof_notes_macro_lyric_not_covered_in_prev_vocal_set[50];
 char eof_notes_macro_ir_comments_defined[50];
 char eof_notes_macro_invalid_drum_chord_warning[50];
 char eof_notes_macro_invalid_drum_chord[50];
+char eof_notes_macro_drum_fill_missing_end_note[50];
 char eof_notes_inactive_track_has_rs_warnings = 0;
 char eof_notes_inactive_track_has_rs_errors = 0;
 
@@ -500,8 +501,8 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 	}
 
 	///ROCKSMITH EXPANSION MACROS
-	if(strcasestr_spec(macro, "_RS"))
-	{	//If this macro contains "_RS"
+	if(strcasestr_spec(macro, "RS_"))
+	{	//If this macro contains "RS_"
 		return eof_expand_notes_window_rs_macro(macro, dest_buffer, dest_buffer_size, panel);		//Let the Rocksmith macro processing function handle it
 	}
 
@@ -1742,6 +1743,13 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		return 1;
 	}
 
+	if(!ustricmp(macro, "FIRST_DRUM_FILL_MISSING_END_NOTE"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_drum_fill_missing_end_note);
+
+		return 1;
+	}
+
 
 	///DEBUGGING MACROS
 	//The selected beat's PPQN value (used to calculate its BPM)
@@ -1911,7 +1919,7 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 	char time_string[15] = {0};
 	EOF_LYRIC *lyricptr;
 	EOF_PHRASE_SECTION *lineptr;
-	char voxtracknames[4][9] = {"", "HARM1: ", "HARM2: ", "HARM3: "};	//The vocal set to cite for lyric problems
+	char voxtracknames[4][10] = {"VOCALS: ", "HARM1: ", "HARM2: ", "HARM3: "};	//The vocal set to cite for lyric problems
 	#ifdef EOF_DEBUG
 	static char unhandled = 0;
 	#endif
@@ -3235,6 +3243,58 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 							}
 						}
 					}
+				}
+			}
+		}
+
+		return 2;	//False
+	}
+
+	//Drum fills without a note at the end position in each of the four standard difficulties
+	if(!ustricmp(macro, "IF_ANY_DRUM_FILL_MISSING_END_NOTE"))
+	{
+		EOF_LEGACY_TRACK *dp;	//Drum track pointer
+		unsigned long coda_pos;	//Tracks whether the chart defines a coda, at which point a drum fill would be interpreted as a big rock ending instead
+
+		eof_notes_macro_drum_fill_missing_end_note[0] = '\0';		//Erase this string
+		coda_pos = eof_song_lookup_first_event_pos(eof_song, "[coda]", 0, 0xFFFF, 0);
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			if(!eof_track_is_drum(eof_song, ctr))
+				continue;	//Skip non drum tracks
+
+			dp = eof_song->legacy_track[eof_song->track[ctr]->tracknum];	//Simplify
+			for(ctr2 = 0; ctr2 < dp->notes; ctr2++)
+			{	//For each note in this drum track
+				char note_found[4];		//Tracks whether the applicable note was found for the current drum fill in each of the four difficulties
+				unsigned long targetpos;	//The end position of the drum fill
+
+				if(dp->note[ctr2]->pos >= coda_pos)
+					break;		//If this and all remaining notes are at/after the [coda] event, they are not drum fill markers
+				if(dp->note[ctr2]->type != EOF_NOTE_SPECIAL)
+					continue;	//If this note isn't in the BRE tab, skip it
+
+				targetpos = dp->note[ctr2]->pos + dp->note[ctr2]->length;
+				note_found[0] = note_found[1] = note_found[2] = note_found[3] = 0;	//Reset the results
+				for(ctr3 = 0; ctr3 < dp->notes; ctr3++)
+				{	//For each note in this drum track
+					if(dp->note[ctr3]->type > 3)
+						continue;	//If this isn't a note in one of the first four difficulties, skip it
+					if(dp->note[ctr3]->pos > targetpos)
+						break;		//If this and all remaining notes begin after the drum fill, stop checking the notes
+
+					if(dp->note[ctr3]->pos == targetpos)
+					{	//If this note is at the end position of the drum fill
+						note_found[dp->note[ctr3]->type] = 1;	//Track that the requisite note was found in this note's difficulty
+					}
+				}
+
+				if(!note_found[0] || !note_found[1] || !note_found[2] || !note_found[3])
+				{	//If the requisite note was not found in any of the difficulties
+					eof_notes_panel_print_time(targetpos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+					snprintf(eof_notes_macro_drum_fill_missing_end_note, sizeof(eof_notes_macro_drum_fill_missing_end_note) - 1, "%s - %s%s%s%s : pos %s", eof_song->track[ctr]->name, (!note_found[0] ? "E" : ""), (!note_found[1] ? "M" : ""), (!note_found[2] ? "H" : ""), (!note_found[3] ? "X" : ""), time_string);	//Write a string identifying the offending fill
+					dest_buffer[0] = '\0';
+					return 3;	//True
 				}
 			}
 		}
@@ -4654,8 +4714,8 @@ int eof_expand_notes_window_conditional_track_macro(char *macro, char *dest_buff
 	{
 		eof_notes_macro_invalid_drum_chord_warning[0] = '\0';	//Erase these strings
 		eof_notes_macro_invalid_drum_chord[0] = '\0';
-		if(eof_song->track[eof_selected_track]->track_behavior == EOF_DRUM_TRACK_BEHAVIOR)
-		{	//If either drum track is active
+		if((eof_song->track[eof_selected_track]->track_behavior == EOF_DRUM_TRACK_BEHAVIOR) && (eof_note_type != EOF_NOTE_SPECIAL))
+		{	//If either drum track is active, and the BRE difficulty (used for defining drum fills instead of playable notes) isn't active
 			for(ctr = 0; ctr < tracksize; ctr++)
 			{	//For each note in the track
 				if(eof_get_note_type(eof_song, eof_selected_track, ctr) == eof_note_type)
@@ -4688,16 +4748,16 @@ int eof_expand_notes_window_conditional_track_macro(char *macro, char *dest_buff
 							specialwarning = 1;
 						}
 					}
-					if((note & 4) && (flags & EOF_DRUM_NOTE_FLAG_Y_CYMBAL))
-					{	//If this is a yellow cymbal+tom gem
+					if((note & 4) && (flags & EOF_DRUM_NOTE_FLAG_Y_COMBO))
+					{	//If this is a yellow cymbal+tom combo gem
 						handcount++;		//It requires another hand to play
 					}
-					if((note & 8) && (flags & EOF_DRUM_NOTE_FLAG_B_CYMBAL))
-					{	//If this is a blue cymbal+tom gem
+					if((note & 8) && (flags & EOF_DRUM_NOTE_FLAG_B_COMBO))
+					{	//If this is a blue cymbal+tom combo gem
 						handcount++;		//It requires another hand to play
 					}
-					if((note & 16) && (flags & EOF_DRUM_NOTE_FLAG_G_CYMBAL))
-					{	//If this is a green cymbal+tom gem
+					if((note & 16) && (flags & EOF_DRUM_NOTE_FLAG_G_COMBO))
+					{	//If this is a green cymbal+tom combo gem
 						handcount++;		//It requires another hand to play
 					}
 					handcount += eof_note_count_colors_bitmask(note);	//All other drum gems are played with one hand each
@@ -5039,6 +5099,27 @@ int eof_expand_notes_window_conditional_track_macro(char *macro, char *dest_buff
 		}
 
 		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_TRACK_HAS_NO_DRUM_FILLS"))
+	{
+		unsigned long coda_pos = eof_song_lookup_first_event_pos(eof_song, "[coda]", 0, 0xFFFF, 0);	//Tracks whether the chart defines a coda, at which point a drum fill would be interpreted as a big rock ending instead
+
+		if(eof_track_is_drum(eof_song, eof_selected_track))
+		{	//If a drum track is active
+			for(ctr = 0; ctr < eof_get_track_size(eof_song, eof_selected_track); ctr++)
+			{	//For each note in this drum track
+				if(eof_get_note_pos(eof_song, eof_selected_track, ctr) >= coda_pos)
+					break;	//If this and all remaining notes are at/after the [coda] event, they are not drum fill markers
+				if(eof_get_note_type(eof_song, eof_selected_track, ctr) == EOF_NOTE_SPECIAL)
+				{	//If this is a note in the BRE tab, it is a drum fill
+					return 2;	//False
+				}
+			}
+		}
+
+		dest_buffer[0] = '\0';
+		return 3;	//True
 	}
 
 	#ifdef EOF_DEBUG
@@ -5388,7 +5469,7 @@ int eof_expand_notes_window_seek_macro(char *macro, char *dest_buffer, unsigned 
 
 int eof_expand_notes_window_rs_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel)
 {
-	unsigned long tracknum, ctr, ctr2, bitmask, count = 0, notectr, stringnum;
+	unsigned long ctr, ctr2, bitmask, count = 0, notectr, stringnum;
 	char time_string[15] = {0};
 	char *count_string;
 	EOF_PRO_GUITAR_TRACK *tp = NULL;
@@ -5408,10 +5489,6 @@ int eof_expand_notes_window_rs_macro(char *macro, char *dest_buffer, unsigned lo
 		(void) snprintf(eof_log_string, sizeof(eof_log_string) - 1, "\t\t\tProcessing Rocksmith Notes macro \"%s\"", macro);
 		eof_log(eof_log_string, 3);
 	}
-
-	tracknum = eof_song->track[eof_selected_track]->tracknum;
-	if(eof_track_is_pro_guitar_track(eof_song, eof_selected_track))
-		tp = eof_song->pro_guitar_track[tracknum];	//If the active track is a pro guitar track, cache the pointer to the track data
 
 
 	///PROCESSING MACROS
@@ -6809,6 +6886,35 @@ int eof_expand_notes_window_count_macro(char *macro, char *dest_buffer, unsigned
 	{
 		snprintf(dest_buffer, dest_buffer_size, "This track has %lu non grid snapped note%s", eof_notes_macro_number_non_grid_snapped_notes, eof_notes_macro_number_non_grid_snapped_notes > 1 ? "s" : "");
 
+		return 1;
+	}
+
+	if(!ustricmp(macro, "TRACK_DRUM_FILL_COUNT"))
+	{
+		if(!eof_track_is_drum(eof_song, eof_selected_track))
+		{	//If a drum track isn't active
+			snprintf(dest_buffer, dest_buffer_size, "None");
+		}
+		else
+		{
+			unsigned long coda_pos = eof_song_lookup_first_event_pos(eof_song, "[coda]", 0, 0xFFFF, 0);	//Tracks whether the chart defines a coda, at which point a drum fill would be interpreted as a big rock ending instead
+
+			for(ctr = 0; ctr < eof_get_track_size(eof_song, eof_selected_track); ctr++)
+			{	//For each note in this drum track
+				if(eof_get_note_pos(eof_song, eof_selected_track, ctr) >= coda_pos)
+					break;	//If this and all remaining notes are at/after the [coda] event, they are not drum fill markers
+				if(eof_get_note_type(eof_song, eof_selected_track, ctr) == EOF_NOTE_SPECIAL)
+					count++;	//If this note is in the BRE tab, increment the counter
+			}
+			if(count)
+			{	//If there are any solos in the active track
+				snprintf(dest_buffer, dest_buffer_size, "%lu", count);
+			}
+			else
+			{
+				snprintf(dest_buffer, dest_buffer_size, "None");
+			}
+		}
 		return 1;
 	}
 

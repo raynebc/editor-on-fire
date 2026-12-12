@@ -802,7 +802,7 @@ void eof_check_and_log_lyric_line_errors(EOF_SONG *sp, char force)
 	unsigned long ctr, ctr2, diff;
 	EOF_VOCAL_TRACK *tp;
 	char buffer[1024], buffer2[50] = {0}, error = 0, unsorted = 0;
-	unsigned long lastend, lastlyricindex, matches;
+	unsigned long lastend, lastlyricpos, matches;
 
 	if(!sp)
 		return;
@@ -828,18 +828,18 @@ void eof_check_and_log_lyric_line_errors(EOF_SONG *sp, char force)
 				error = 2;
 				break;
 			}
-			matches = lastlyricindex = 0;	//Reset these
+			matches = lastlyricpos = 0;	//Reset these
 			for(ctr2 = 0; ctr2 < tp->lyrics; ctr2++)
 			{	//For each lyric
 				if((tp->lyric[ctr2]->pos >= tp->line[ctr].start_pos) && (tp->lyric[ctr2]->pos <= tp->line[ctr].end_pos))
 				{	//If this lyric is within the scope of the lyric line
-					if(matches && (ctr2 > lastlyricindex + 1))
-					{
+					if(matches && (tp->lyric[ctr2]->pos <= lastlyricpos))
+					{	//If there was a previous lyric but it wasn't before this lyric
 						error = 4;
 						break;
 					}
 					matches++;	//Keep track of how many lyrics were found to be in this line
-					lastlyricindex = ctr2;	//Keep track of the last lyric index found to be in this line
+					lastlyricpos = tp->lyric[ctr2]->pos;	//Keep track of the last lyric position found to be in this line
 				}
 			}
 			lastend = tp->line[ctr].end_pos;
@@ -889,7 +889,7 @@ void eof_check_and_log_lyric_line_errors(EOF_SONG *sp, char force)
 				(void) snprintf(eof_log_string, sizeof(eof_log_string) - 1, "\t\tLine #%lu:  Diff %u, %lums to %lums contains lyric numbers:", ctr, tp->line[ctr].difficulty, tp->line[ctr].start_pos, tp->line[ctr].end_pos);
 				eof_log(eof_log_string, 1);
 				buffer[0] = '\0';	//Empty the buffer
-				matches = lastlyricindex = 0;	//Reset these
+				matches = lastlyricpos = 0;	//Reset these
 				for(ctr2 = 0; ctr2 < tp->lyrics; ctr2++)
 				{	//For each lyric
 					if(tp->lyric[ctr2]->type != diff)
@@ -897,15 +897,15 @@ void eof_check_and_log_lyric_line_errors(EOF_SONG *sp, char force)
 
 					if((tp->lyric[ctr2]->pos >= tp->line[ctr].start_pos) && (tp->lyric[ctr2]->pos <= tp->line[ctr].end_pos))
 					{	//If this lyric is within the scope of the lyric line
-						if(matches && (ctr2 > lastlyricindex + 1))
-						{
+						if(matches && (tp->lyric[ctr2]->pos <= lastlyricpos))
+						{	//If there was a previous lyric but it wasn't before this lyric
 							eof_log("\t\t\t!Lyrics out of order.", 1);
 							unsorted = 1;
 						}
 						snprintf(buffer2, sizeof(buffer2) - 1, "%lu (%s) ", ctr2, tp->lyric[ctr2]->text);
 						eof_strncat(buffer, buffer2, sizeof(buffer));	//Append data about this lyric to the buffer
 						matches++;	//Keep track of how many lyrics were found to be in this line
-						lastlyricindex = ctr2;	//Keep track of the last lyric index found to be in this line
+						lastlyricpos = tp->lyric[ctr2]->pos;	//Keep track of the last lyric position found to be in this line
 					}
 				}
 				(void) snprintf(eof_log_string, sizeof(eof_log_string) - 1, "\t\t\t%s", buffer);

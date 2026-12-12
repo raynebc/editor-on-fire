@@ -57,7 +57,7 @@ Any line in notes.panel.txt that begins with a semicolon ; will be treated as a 
 
 <h1>Conditional macros</h1>
 <blockquote>
-There are times where you may want to only display a certain piece of content under certain conditions.  For example, say you only wanted to print the shortcuts for toggling cymbal status when the drum track was active.  You could do this by adding the following text to the notes.panel.txt file:
+There are times where you may want to only display a certain piece of content under certain conditions.  For example, say you only wanted to print the shortcuts for toggling cymbal status when a drum track was active.  You could do this by adding the following text to the notes.panel.txt file:
 <table border="1" cellpadding="3">
 <tbody>
 <tr>
@@ -354,7 +354,7 @@ See the detailed explanation earlier in this document for instructions on how to
 </tr>
 <tr>
 <td>%IF_TRACK_DIFF_HAS_INVALID_DRUM_CHORDS%</td>
-<td>Evaluates as true if the drum track is active and the active difficulty has at least one chord that is unplayable in a Rock Band style game (which has no support for mechanisms like hi hat pedals) in that it requires more than two hands to play.</td>
+<td>Evaluates as true if a drum track is active and the active difficulty has at least one chord that is unplayable in a Rock Band style game (which has no support for mechanisms like hi hat pedals) in that it requires more than two hands to play.  The BRE tab is exempted from this check because this tab traditionally defines drum fill and big rock ending markers using 5 note chords and doesn't actually define playable content.</td>
 </tr>
 <tr>
 <td>%IF_NONZERO_MIDI_DELAY%</td>
