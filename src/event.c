@@ -230,27 +230,16 @@ unsigned long eof_song_lookup_first_event(EOF_SONG *sp, const char *text, unsign
 
 unsigned long eof_song_lookup_first_event_pos(EOF_SONG *sp, const char *text, unsigned long track, unsigned long flags, unsigned char track_specific)
 {
-	unsigned long result, beatnum;
+	unsigned long result;
 
 	if(!sp || !text)
 		return ULONG_MAX;	//Invalid parameters
 
 	result = eof_song_lookup_first_event(sp, text, track, flags, track_specific);
 	if(result != ULONG_MAX)
-	{	//A matching event was found
-		if(result >=  sp->text_events)
-			result = ULONG_MAX;	//Invalid text event number
-		else
-		{
-			beatnum = sp->text_event[result]->pos;
-			if(beatnum >= sp->beats)
-				result = ULONG_MAX;	//Invalid beat number
-			else
-				result = sp->beat[beatnum]->pos;
-		}
-	}
+		return eof_get_text_event_pos(sp, result);	//If there was a match, return its realtime position
 
-	return result;
+	return ULONG_MAX;	//No match
 }
 
 char eof_song_contains_event(EOF_SONG *sp, const char *text, unsigned long track, unsigned long flags, unsigned char track_specific)

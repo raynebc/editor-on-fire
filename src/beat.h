@@ -94,6 +94,7 @@ unsigned long eof_get_text_event_pos_ptr(EOF_SONG *sp, EOF_TEXT_EVENT *ptr);
 	//Returns ULONG_MAX on error
 unsigned long eof_get_text_event_pos(EOF_SONG *sp, unsigned long event);
 	//Accepts a song structure and event index, returning the event's realtime position determined by eof_get_text_event_pos_ptr()
+	//Returns ULONG_MAX on error
 double eof_get_text_event_fpos_ptr(EOF_SONG *sp, EOF_TEXT_EVENT *ptr);
 double eof_get_text_event_fpos(EOF_SONG *sp, unsigned long event);
 	//Floating point versions of eof_get_text_event_pos() and eof_get_text_event_fpos()

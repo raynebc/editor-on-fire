@@ -86,6 +86,9 @@ char eof_notes_macro_ir_comments_defined[50];
 char eof_notes_macro_invalid_drum_chord_warning[50];
 char eof_notes_macro_invalid_drum_chord[50];
 char eof_notes_macro_drum_fill_missing_end_note[50];
+char eof_notes_macro_coda_error[50];
+char eof_notes_macro_coda_error_reason[50];
+char eof_notes_macro_coda_position[50];
 char eof_notes_inactive_track_has_rs_warnings = 0;
 char eof_notes_inactive_track_has_rs_errors = 0;
 
@@ -1750,6 +1753,30 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 		return 1;
 	}
 
+	if(!ustricmp(macro, "FIRST_CODA_ERROR"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_coda_error);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_CODA_ERROR_REASON"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_coda_error_reason);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_CODA"))
+	{
+		unsigned long coda_pos;	//Tracks whether the chart defines a coda, at which point a drum fill would be interpreted as a big rock ending instead
+
+		coda_pos = eof_song_lookup_first_event_pos(eof_song, "[coda]", 0, 0xFFFF, 0);
+		eof_notes_panel_print_time(coda_pos, dest_buffer, panel->timeformat);	//Print in the current time format
+
+		return 1;
+	}
+
 
 	///DEBUGGING MACROS
 	//The selected beat's PPQN value (used to calculate its BPM)
@@ -3297,6 +3324,70 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 					return 3;	//True
 				}
 			}
+		}
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_CODA_EVENT_ERROR"))
+	{
+		eof_notes_macro_coda_error[0] = '\0';	//Erase these strings
+		eof_notes_macro_coda_error_reason[0] = '\0';
+		for(ctr = 0; ctr < eof_song->text_events; ctr++)
+		{	//For each text event
+			if(!ustricmp(eof_song->text_event[ctr]->text, "coda"))
+			{	//If this is a coda event missing brackets
+				snprintf(eof_notes_macro_coda_error_reason, sizeof(eof_notes_macro_coda_error_reason) - 1, "[coda] event is missing brackets:");
+				eof_notes_panel_print_time(eof_get_text_event_pos(eof_song, ctr), time_string, panel->timeformat);	//Build the timestamp in the current time format
+				snprintf(eof_notes_macro_coda_error, sizeof(eof_notes_macro_coda_error) - 1, "Pos %s", time_string);	//Write a string identifying the offending event
+				dest_buffer[0] = '\0';
+				return 3;	//True
+			}
+
+			if(!ustricmp(eof_song->text_event[ctr]->text, "[coda]"))
+			{	//If this is a coda event
+				for(ctr2 = 0; eof_song->text_event[ctr]->text[ctr2] != '\0'; ctr2++)
+				{	//For each character in the event
+					if(isupper(eof_song->text_event[ctr]->text[ctr2]))
+					{	//If this is an uppercase letter
+						snprintf(eof_notes_macro_coda_error_reason, sizeof(eof_notes_macro_coda_error_reason) - 1, "[coda] event has uppercase:");
+						eof_notes_panel_print_time(eof_get_text_event_pos(eof_song, ctr), time_string, panel->timeformat);	//Build the timestamp in the current time format
+						snprintf(eof_notes_macro_coda_error, sizeof(eof_notes_macro_coda_error) - 1, "Pos %s", time_string);	//Write a string identifying the offending event
+						dest_buffer[0] = '\0';
+						return 3;	//True
+					}
+				}
+
+				if(eof_song->text_event[ctr]->track != 0)
+				{	//If this is a track-specific event
+					snprintf(eof_notes_macro_coda_error_reason, sizeof(eof_notes_macro_coda_error_reason) - 1, "[coda] event is track-specific instead of global:");
+					eof_notes_panel_print_time(eof_get_text_event_pos(eof_song, ctr), time_string, panel->timeformat);	//Build the timestamp in the current time format
+					snprintf(eof_notes_macro_coda_error, sizeof(eof_notes_macro_coda_error) - 1, "%s - Pos %s", eof_song->track[eof_song->text_event[ctr]->track]->name, time_string);	//Write a string identifying the offending event
+					dest_buffer[0] = '\0';
+					return 3;	//True
+				}
+
+				count++;	//Count how many valid [coda] events were found
+				if(count > 1)
+				{
+					snprintf(eof_notes_macro_coda_error_reason, sizeof(eof_notes_macro_coda_error_reason) - 1, "More than one [coda] event is defined:");
+					eof_notes_panel_print_time(eof_get_text_event_pos(eof_song, ctr), time_string, panel->timeformat);	//Build the timestamp in the current time format
+					snprintf(eof_notes_macro_coda_error, sizeof(eof_notes_macro_coda_error) - 1, "Pos %s", time_string);	//Write a string identifying the offending event
+					dest_buffer[0] = '\0';
+					return 3;	//True
+				}
+			}//If this is a coda event
+		}//For each text event
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_CODA_DEFINED"))
+	{
+		if(eof_song_lookup_first_event(eof_song, "[coda]", 0, 0xFFFF, 0) != ULONG_MAX)
+		{
+			dest_buffer[0] = '\0';
+			return 3;	//True
 		}
 
 		return 2;	//False
