@@ -5531,6 +5531,18 @@ int eof_expand_notes_window_seek_macro(char *macro, char *dest_buffer, unsigned 
 		return 1;
 	}
 
+	if(!ustricmp(macro, "SEEK_RS_SECTION_CONDITIONAL"))
+	{
+		char section[50];
+
+		if(eof_lookup_rocksmith_effective_section_at_pos(eof_song, EOF_SEEK_POS, section, sizeof(section)))
+		{	//If a section name was found to be in effect at the seek position
+			snprintf(dest_buffer, dest_buffer_size, "%s", section);
+		}
+
+		return 1;
+	}
+
 	//The status of whether the seek position is within a defined lyric line
 	if(!ustricmp(macro, "SEEK_LYRIC_LINE_STATUS") || !ustricmp(macro, "SEEK_LYRIC_LINE_STATUS_CONDITIONAL"))
 	{
