@@ -354,7 +354,7 @@ See the detailed explanation earlier in this document for instructions on how to
 </tr>
 <tr>
 <td>%IF_TRACK_DIFF_HAS_INVALID_DRUM_CHORDS%</td>
-<td>Evaluates as true if a drum track is active and the active difficulty has at least one chord that is unplayable in a Rock Band style game (which has no support for mechanisms like hi hat pedals) in that it requires more than two hands to play.  The BRE tab is exempted from this check because this tab traditionally defines drum fill and big rock ending markers using 5 note chords and doesn't actually define playable content.</td>
+<td>Evaluates as true if a drum track is active and the active difficulty has at least one chord that is unplayable in a Rock Band style game (in that it requires more than two hands or two feet to play), in which case the %FIRST_INVALID_DRUM_CHORD_WARNING% macro will print the details about the chord requiring too many feet and/or hands and the %FIRST_INVALID_DRUM_CHORD% macro will print the location of the first offending note.  It will consider that pedal controlled hi hat is played by foot instead of by hand and that each flam note requires another hand to hit (except for kick drum flams which require two feet).  It will also consider a double bass drum + pedal controlled hi hat combination as being implied to use more than 2 feet, since the authoring of a double bass drum note means the other foot should be busy playing bass drum notes on a different pedal.  The BRE tab is exempted from this check because this tab traditionally defines drum fill and big rock ending markers using 5 note chords and doesn't actually define playable content.</td>
 </tr>
 <tr>
 <td>%IF_NONZERO_MIDI_DELAY%</td>
@@ -511,6 +511,10 @@ See the detailed explanation earlier in this document for instructions on how to
 <tr>
 <td>%IF_SEEK_POS_IS_IN_RS_SECTION%</td>
 <td>Evaluates as true if the seek position is in portion of a chart that is defined as a section usable with Rocksmith.</td>
+</tr>
+<tr>
+<td>%IF_MIDI_EXPORT_ENABLED%</td>
+<td>Evaluates as true if the "Save FoF/CH/Phase Shift files" export preference is enabled.</td>
 </tr>
 <tr>
 <td>%IF_RB_EXPORT_ENABLED%</td>
@@ -765,6 +769,22 @@ See the detailed explanation earlier in this document for instructions on how to
 <td>%IF_DISLIKE_NOTE_NAMES_SELECTED%</td>
 <td>Evaluates as true if multiple notes are selected and have different explicitly defined names, case sensitive (ie. one is named "AMaj" and one is named "Amaj").  Notes that have no defined name are not included in this check.</td>
 </tr>
+<tr>
+<td>%IF_ANY_DRUM_FILL_MISSING_END_NOTE%</td>
+<td>Evaluates as true if any drum fill (note in the BRE tab in either drum track starting BEFORE a [coda] event if one is defined) doesn't have a note at the fill's exact end position in the easy, medium, hard and expert difficulties, in which case the %FIRST_DRUM_FILL_MISSING_END_NOTE% macro will print the position and difficulties of the first offending drum fill.  This end note is required as the activation note for star power in Rock Band style games.</td>
+</tr>
+<tr>
+<td>%IF_TRACK_HAS_NO_DRUM_FILLS%</td>
+<td>Evaluates as true if the active drum track has no drum fills (note in the BRE tab starting BEFORE a [coda] event if one is defined).</td>
+</tr>
+<tr>
+<td>%IF_CODA_EVENT_ERROR%</td>
+<td>Evaluates as true if the [coda] event (at/after which point a note starting in the BRE tab will be treated as a Big Rock Ending in Rock Band style games) is defined improperly, in which case the %FIRST_CODA_ERROR_REASON% macro will print the details about invalid definition (defined as "coda" without brackets [], defined with any uppercase letters, defined as a track-specific event instead of a global event applying to all tracks, more than one [coda] event defined) and the %FIRST_CODA_ERROR% macro will print the location of the offending event.</td>
+</tr>
+<tr>
+<td>%IF_CODA_DEFINED%</td>
+<td>Evaluates as true if there is a valid [coda] event (at/after which point a note starting in the BRE tab will be treated as a Big Rock Ending in Rock Band style games) defined.  This macro does not check for the existence of invalid definitions of [coda] also existing, use the other macros to test for that.</td>
+</tr>
 </tbody>
 </table><br>
 
@@ -998,6 +1018,10 @@ These macros are "expanded" into (replaced with) appropriate text which is print
 <td>%TRACK_SLIDER_NOTE_STATS%</td>
 <td>Prints statistics about the number of notes in the active track difficulty's slider sections:  The minimum number among all slider sections, the maximum number among all slider sections and the mean number (the total number of slider notes divided by the number of slider sections).  If there aren't any, "None" is printed.</td>
 </tr>
+<tr>
+<td>%TRACK_DRUM_FILL_COUNT%</td>
+<td>Prints the number of drum fills (notes in the BRE tab in either drum track starting BEFORE a [coda] event if one is defined) in the active drum track.  If there aren't any, "None" is printed.</td>
+</tr>
 
 
 <tr>
@@ -1019,6 +1043,11 @@ These macros are "expanded" into (replaced with) appropriate text which is print
 <td>%MIDI_TONES_STATUS%</td>
 <td>Prints "On" if the MIDI tones sound cue (see <a href="functions.htm#miditones">Edit>MIDI tones</a>) is currently enabled, otherwise prints "Off".</td>
 </tr>
+<tr>
+<td>%ACTIVE_MIDI_TONES%</td>
+<td>Prints a string representing which of the 6 MIDI channels EOF uses to play MIDI tones are currently playing a note.</td>
+</tr>
+
 
 <tr>
 <td align="center"><b><u>Beat information</u></b></td>
@@ -1132,61 +1161,10 @@ These macros are "expanded" into (replaced with) appropriate text which is print
 <td>%SELECTED_NOTE_NPS%</td>
 <td>Prints the number of selected notes divided by the number of seconds between the start of the first selected note and the end of the last selected note, giving a generic rate of notes per second.</td>
 </tr>
+
+
 <tr>
-<td>%PRO_GUITAR_TRACK_EFFECTIVE_FHP%</td>
-<td>Prints the active pro guitar track's active fret hand position in if any, otherwise prints "None".</td>
-</tr>
-<tr>
-<td>%PRO_GUITAR_TRACK_EFFECTIVE_TONE%</td>
-<td>Prints the active pro guitar track's active tone if any, otherwise prints "None".</td>
-</tr>
-<tr>
-<td>%ZOOM_LEVEL%</td>
-<td>Prints the current zoom level as 1/#.</td>
-</tr>
-<tr>
-<td>%ACTIVE_MIDI_TONES%</td>
-<td>Prints a string representing which of the 6 MIDI channels EOF uses to play MIDI tones are currently playing a note.</td>
-</tr>
-<tr>
-<td>%IR_ALBUM_ART_FILENAME%</td>
-<td>Prints the filename of the first properly-named album art file in the project folder, which is the one that will export to subfolders during IMMERROCK export.</td>
-</tr>
-<tr>
-<td>%PRINT_LYRIC_LINE_COUNT_STRING%</td>
-<td>Prints the number of lyric lines that are defined in the vocal track.</td>
-</tr>
-<tr>
-<td>%PRINT_RB_SECTION_COUNT_STRING%</td>
-<td>Prints the number of text events formatted suitably to be treated as sections during Rock Band MIDI export.</td>
-</tr>
-<tr>
-<td>%PRINT_IR_SECTION_COUNT_STRING%</td>
-<td>Prints the number of text events formatted suitably to be treated as sections during IMMERROCK export.</td>
-</tr>
-<tr>
-<td>%PRINT_RS_SECTION_COUNT_STRING%</td>
-<td>Prints the number of text events formatted suitably to be treated as sections during Rocksmith export.</td>
-</tr>
-<tr>
-<td>%PRINT_IR_MISSING_FINGERING_COUNT_STRING%</td>
-<td>Prints the number of chords in the active pro guitar track that are missing finger placements and the total number of chords.</td>
-</tr>
-<tr>
-<td>%PRINT_RS_MISSING_FINGERING_COUNT_STRING%</td>
-<td>Same as %PRINT_IR_MISSING_FINGERING_COUNT_STRING%, but uses Rocksmith terminology of "finger definitions".</td>
-</tr>
-<tr>
-<td>%SEEK_RB_SECTION_CONDITIONAL%</td>
-<td>Prints the active section in effect at the current seek position, searching within sections applicable to the pro guitar tracks that will export to Rock Band MIDI.</td>
-</tr>
-<tr>
-<td>%SEEK_IR_SECTION_CONDITIONAL%</td>
-<td>Prints the active section in effect at the current seek position, searching within sections applicable to the pro guitar tracks that will export to IMMERROCK due to their configured arrangement types.</td>
-</tr>
-<tr>
-<td>%SEEK_RS_SECTION_CONDITIONAL%</td>
-<td>Prints the active section in effect at the current seek position, searching within sections applicable to the pro guitar tracks that will export to Rocksmith.</td>
+<td align="center"><b><u>Error information</u></b></td>
 </tr>
 <tr>
 <td>%RS_FIRST_NOTE_OCCURRING_BEFORE_MILLIS%</td>
@@ -1219,14 +1197,6 @@ These macros are "expanded" into (replaced with) appropriate text which is print
 <tr>
 <td>%RS_FIRST_OPEN_NOTE_WITH_BEND%</td>
 <td>Prints the location of the first culprit of the %IF_RS_ANY_OPEN_NOTES_BEND% macro (the first note that is an open note and has bend technique).</td>
-</tr>
-<tr>
-<td>%LEFT_CLICK_X_COORD%</td>
-<td>Prints the x coordinate of where the last left click was detected.</td>
-</tr>
-<tr>
-<td>%LEFT_CLICK_Y_COORD%</td>
-<td>Prints the y coordinate of where the last left click was detected.</td>
 </tr>
 <tr>
 <td>%FIRST_BEAT_SUBCEEDING_TEMPO%</td>
@@ -1273,8 +1243,61 @@ These macros are "expanded" into (replaced with) appropriate text which is print
 <td>Prints the reason that the first culprit of the %IF_ACTIVE_TRACK_RS_ANY_FINGER_VIOLATIONS% conditional macro is cited (ie. for having a fingering that conflicts with the effective fret hand position or handshape or should have no fingering due to being an open note).</td>
 </tr>
 <tr>
-<td>%%</td>
-<td>Prints the percent sign.</td>
+<td>%FIRST_LYRIC_WITH_NON_ASCII%</td>
+<td>Prints the location of the first culprit of the %IF_ANY_LYRICS_ARE_NON_ASCII% conditional macro (the first lyric containing non ASCII text).</td>
+</tr>
+<tr>
+<td>%FIRST_LYRIC_OUTSIDE_LINE%</td>
+<td>Prints the location of the first culprit of the %IF_ANY_LYRICS_ARE_OUTSIDE_LINES% conditional macro (the first lyric beginning outside of a lyric line).</td>
+</tr>
+<tr>
+<td>%FIRST_LYRIC_LINE_BEGINNING_WITH_LOWERCASE%</td>
+<td>Prints the position and text of the first culprit of the %IF_ANY_LYRIC_LINES_BEGIN_WITH_LOWERCASE% conditional macro.</td>
+</tr>
+<tr>
+<td>%FIRST_LYRIC_LINE_EXCEEDING_LENGTH%</td>
+<td>Prints the position and text of the first culprit of the %IF_ANY_LYRIC_LINE_EXCEEDS_LENGTH_[NUMBER]% conditional macro (lyric line has more than the specified number of characters).</td>
+<td>
+</tr>
+<tr>
+<td>%FIRST_LYRIC_CONTAINING_UNWANTED_PUNCTUATION%</td>
+<td>Prints the position and text of the first culprit of the %IF_ANY_LYRICS_CONTAIN_PUNCTUATION_EXCEPT_[LIST]% conditional macro.</td>
+</tr>
+<tr>
+<td>%FIRST_HARM1_LYRIC_LINE_WITH_OVERDRIVE%</td>
+<td>Prints the position and text of the first culprit of the %IF_HARM1_DEFINES_OVERDRIVE% conditional macro.</td>
+</tr>
+<tr>
+<td>%FIRST_HARM3_LYRIC_LINE%</td>
+<td>Prints the position and text of the first culprit of the %IF_HARM3_DEFINES_LYRIC_LINES% conditional macro.</td>
+</tr>
+<tr>
+<td>%FIRST_LYRIC_NOT_COVERED_IN_PREV_VOCAL_SET%</td>
+<td>Prints the position and text of the first culprit of the %IF_PREV_VOCAL_SET_DOES_NOT_COVER_ALL_LYRICS_IN_SET_[NUMBER]% conditional macro (lyrics outside of the scope of the previous vocal set's line markers).</td>
+</tr>
+<tr>
+<td>%RS_FIRST_TECH_NOTE_LACKING_TARGET%</td>
+<td>Prints the location of the first culprit of the %IF_ACTIVE_TRACK_RS_ANY_TECH_NOTES_LACK_TARGET% conditional macro (the first tech note that does not overlap any note).</td>
+</tr>
+<tr>
+<td>%FIRST_INVALID_DRUM_CHORD_WARNING%</td>
+<td>Prints the reason a note is being cited by the %IF_TRACK_DIFF_HAS_INVALID_DRUM_CHORDS% conditional macro (the first drum note that would require more than two hands or feet to play).</td>
+</tr>
+<tr>
+<td>%FIRST_INVALID_DRUM_CHORD%</td>
+<td>Prints the location of the first culprit of the %IF_TRACK_DIFF_HAS_INVALID_DRUM_CHORDS% conditional macro (the first drum note that would require more than two hands or feet to play).</td>
+</tr>
+<tr>
+<td>%FIRST_DRUM_FILL_MISSING_END_NOTE%</td>
+<td>Prints the location and difficulties of the first culprit of the %IF_ANY_DRUM_FILL_MISSING_END_NOTE% conditional macro (the first drum fill missing a note at the fill's end position, needed to activate star power).</td>
+</tr>
+<tr>
+<td>%FIRST_CODA_ERROR_REASON%</td>
+<td>Prints the reason an event is being cited by the %IF_CODA_EVENT_ERROR% conditional macro (the first invalid [coda] event definition in the project).</td>
+</tr>
+<tr>
+<td>%FIRST_CODA_ERROR%</td>
+<td>Prints the location of the first culprit of the %IF_CODA_EVENT_ERROR% conditional macro (the first invalid [coda] event definition in the project).</td>
 </tr>
 
 
@@ -1296,10 +1319,6 @@ These macros are "expanded" into (replaced with) appropriate text which is print
 <tr>
 <td>%TRACK_DIFF_NOTE_COUNT%</td>
 <td>Prints the number of notes that exist in the active track difficulty.</td>
-</tr>
-<tr>
-<td>%TRACK_FLATTENED_DIFF_NOTE_COUNT%</td>
-<td>Prints the number of notes that exist in the active flattened track difficulty (taking dynamic difficulty into account).</td>
 </tr>
 <tr>
 <td>%TRACK_DIFF_NUMBER_NOTES_WITH_GEM_COUNT_[NUMBER]%</td>
@@ -1387,7 +1406,7 @@ RSNAP:  BEATABLE notes with right snap status</td>
 </tr>
 <tr>
 <td>%PRO_GUITAR_TRACK_EFFECTIVE_FHP%</td>
-<td>Prints the fret hand position in effect at the current seek position.  If there is no fret hand position defined at or before the seek position, or if the active track is not a pro guitar track, "None" is printed.</td>
+<td>Prints the fret hand position in effect at the current seek position in the active track.  If there is no fret hand position defined at or before the seek position, or if the active track is not a pro guitar track, "None" is printed.</td>
 </tr>
 <tr>
 <td>%PRO_GUITAR_TRACK_EFFECTIVE_TONE%</td>
@@ -1397,6 +1416,19 @@ RSNAP:  BEATABLE notes with right snap status</td>
 <td>%FRET_VALUE_SHORTCUTS_SETTING%</td>
 <td>Prints a string indicating which strings will be affected by the keyboard functions to set/increment/decrement the fret number or toggle the ghost status of selected pro guitar notes.</td>
 </tr>
+<tr>
+<td>%TRACK_FLATTENED_DIFF_NOTE_COUNT%</td>
+<td>Prints the number of notes that exist in the active flattened track difficulty (taking dynamic difficulty into account).</td>
+</tr>
+<tr>
+<td>%PRINT_IR_MISSING_FINGERING_COUNT_STRING%</td>
+<td>Prints the number of chords in the active pro guitar track that are missing finger placements and the total number of chords.</td>
+</tr>
+<tr>
+<td>%PRINT_RS_MISSING_FINGERING_COUNT_STRING%</td>
+<td>Same as %PRINT_IR_MISSING_FINGERING_COUNT_STRING%, but uses Rocksmith terminology of "finger definitions".</td>
+</tr>
+
 
 <tr>
 <td align="center"><b><u>Various information</u></b></td>
@@ -1416,6 +1448,10 @@ RSNAP:  BEATABLE notes with right snap status</td>
 <tr>
 <td>%SEEK_POSITION_PERCENT%</td>
 <td>Prints the current seek position as a percentage of the chart's total length.</td>
+</tr>
+<tr>
+<td>%ZOOM_LEVEL%</td>
+<td>Prints the current zoom level as 1/#.</td>
 </tr>
 <tr>
 <td>%START_POINT%</td>
@@ -1586,57 +1622,85 @@ RSNAP:  BEATABLE notes with right snap status</td>
 <td>Prints a string representing the number of unsnapped notes counted during the last processing of the %IF_TRACK_HAS_UNSNAPPED_NOTES% macro.</td>
 </tr>
 <tr>
-<td>%FIRST_LYRIC_WITH_NON_ASCII%</td>
-<td>Prints the location of the first culprit of the %IF_ANY_LYRICS_ARE_NON_ASCII% conditional macro (the first lyric containing non ASCII text).</td>
-</tr>
-<tr>
-<td>%FIRST_LYRIC_OUTSIDE_LINE%</td>
-<td>Prints the location of the first culprit of the %IF_ANY_LYRICS_ARE_OUTSIDE_LINES% conditional macro (the first lyric beginning outside of a lyric line).</td>
-</tr>
-<tr>
 <td>%IR_TRACK_EFFECTIVE_HAND_MODE%</td>
 <td>Prints the current IMMERROCK hand mode in effect at the seek position.</td>
-</tr>
-<tr>
-<td>%FIRST_LYRIC_LINE_BEGINNING_WITH_LOWERCASE%</td>
-<td>Prints the position and text of the first culprit of the %IF_ANY_LYRIC_LINES_BEGIN_WITH_LOWERCASE% conditional macro.</td>
-</tr>
-<tr>
-<td>%FIRST_LYRIC_LINE_EXCEEDING_LENGTH%</td>
-<td>Prints the position and text of the first culprit of the %IF_ANY_LYRIC_LINE_EXCEEDS_LENGTH_[NUMBER]% conditional macro.</td>
-<td>
-</tr>
-<tr>
-<td>%FIRST_LYRIC_CONTAINING_UNWANTED_PUNCTUATION%</td>
-<td>Prints the position and text of the first culprit of the %IF_ANY_LYRICS_CONTAIN_PUNCTUATION_EXCEPT_[LIST]% conditional macro.</td>
-</tr>
-<tr>
-<td>%FIRST_HARM1_LYRIC_LINE_WITH_OVERDRIVE%</td>
-<td>Prints the position and text of the first culprit of the %IF_HARM1_DEFINES_OVERDRIVE% conditional macro.</td>
-</tr>
-<tr>
-<td>%FIRST_HARM3_LYRIC_LINE%</td>
-<td>Prints the position and text of the first culprit of the %IF_HARM3_DEFINES_LYRIC_LINES% conditional macro.</td>
-</tr>
-<tr>
-<td>%FIRST_LYRIC_NOT_COVERED_IN_PREV_VOCAL_SET%</td>
-<td>Prints the position and text of the first culprit of the %IF_PREV_VOCAL_SET_DOES_NOT_COVER_ALL_LYRICS_IN_SET_[NUMBER]% conditional macro.</td>
 </tr>
 <tr>
 <td>%IR_COMMENTS_DEFINED_STRING%</td>
 <td>Prints a list of comments that will export to IMMERROCK which is created by the %IF_IR_COMMENTS_DEFINED% conditional macro.</td>
 </tr>
 <tr>
-<td>%RS_FIRST_TECH_NOTE_LACKING_TARGET%</td>
-<td>Prints the location of the first culprit of the %IF_ACTIVE_TRACK_RS_ANY_TECH_NOTES_LACK_TARGET% conditional macro (the first tech note that does not overlap any note).</td>
-</tr>
-<tr>
 <td>%TOP_OF_2D_PANEL_SHOWS%</td>
 <td>Prints the current setting of the "Top of 2D pane shows" preference.</td>
 </tr>
-
+<tr>
+<td>%IR_ALBUM_ART_FILENAME%</td>
+<td>Prints the filename of the first properly-named album art file in the project folder, which is the one that will export to subfolders during IMMERROCK export.</td>
+</tr>
+<tr>
+<td>%PRINT_LYRIC_LINE_COUNT_STRING%</td>
+<td>Prints the number of lyric lines that are defined in the vocal track.</td>
+</tr>
+<tr>
+<td>%PRINT_RB_SECTION_COUNT_STRING%</td>
+<td>Prints the number of text events formatted suitably to be treated as sections during Rock Band MIDI export.</td>
+</tr>
+<tr>
+<td>%PRINT_IR_SECTION_COUNT_STRING%</td>
+<td>Prints the number of text events formatted suitably to be treated as sections during IMMERROCK export.</td>
+</tr>
+<tr>
+<td>%PRINT_RS_SECTION_COUNT_STRING%</td>
+<td>Prints the number of text events formatted suitably to be treated as sections during Rocksmith export.</td>
+</tr>
+<tr>
+<td>%SEEK_RB_SECTION_CONDITIONAL%</td>
+<td>Prints the active section in effect at the current seek position, searching within sections applicable to the tracks that will export to Rock Band MIDI.</td>
+</tr>
+<tr>
+<td>%SEEK_IR_SECTION_CONDITIONAL%</td>
+<td>Prints the active section in effect at the current seek position, searching within sections applicable to the pro guitar tracks that will export to IMMERROCK due to their configured arrangement types.</td>
+</tr>
+<tr>
+<td>%SEEK_RS_SECTION_CONDITIONAL%</td>
+<td>Prints the active section in effect at the current seek position, searching within sections applicable to the pro guitar tracks that will export to Rocksmith.</td>
+</tr>
+<tr>
+<td>%LEFT_CLICK_X_COORD%</td>
+<td>Prints the x coordinate of where the last left click was detected.</td>
+</tr>
+<tr>
+<td>%LEFT_CLICK_Y_COORD%</td>
+<td>Prints the y coordinate of where the last left click was detected.</td>
+</tr>
+<tr>
+<td>%FIRST_CODA%</td>
+<td>Prints the position at which the first valid [coda] event (at/after which point a note starting in the BRE tab will be treated as a Big Rock Ending in Rock Band style games) is defined.</td>
+</tr>
 </tbody>
-</table>
+</table><br>
+
+
+<h1>Processing macros</h1>
+These don't directly print or return a true/false value, but instead performance several macro checks in combination to reduce the processing cost of several macros and caching the results which get used when the individual macros are invoked afterward.  Using any of these combination macros is significantly faster than calling all of its individual checks separately in the same panel.
+<table border="1" cellpadding="3">
+<tbody>
+<tr>
+<td>%PREPROCESS_RS_FHP_CHECKS_[NUMBER]%</td>
+<td>Performs the logic for the %IF_ACTIVE_TRACK_RS_ANY_NOTE_SUBCEEDS_FHP% and %IF_ACTIVE_TRACK_RS_ANY_NON_TAP_NOTE_EXCEEDS_FHP_BY_[NUMBER]% macros together, caching their results.  If a subsequent call to %IF_ACTIVE_TRACK_RS_ANY_NON_TAP_NOTE_EXCEEDS_FHP_BY_[NUMBER]% is called with a different number than was passed to %PREPROCESS_RS_FHP_CHECKS_[NUMBER]%, the cached result is ignored and the former individual macro is processed again from scratch, allowing testing for limits of a different game in the same panel (ie. Rocksmith 1 vs 2).</td>
+</tr>
+<tr>
+<td>%PREPROCESS_RS_SLIDE_CHECKS_[NUMBER]%</td>
+<td>Performs the logic for the %IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_[NUMBER]%, %IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_END_FRET% and %IF_ACTIVE_TRACK_RS_ANY_PITCHED_SLIDES_LACK_LINKNEXT% macros together, caching their results.  If a subsequent call to %IF_ACTIVE_TRACK_RS_ANY_SLIDES_EXCEED_FRET_[NUMBER]% is called with a different number than was passed to %PREPROCESS_RS_SLIDE_CHECKS_[NUMBER]%, the cached result is ignored and the former individual macro is processed again from scratch, allowing testing for limits of a different game in the same panel (ie. Rocksmith 1 vs 2).</td>
+</tr>
+<tr>
+<td>%PREPROCESS_RS_OTHER_TECHNIQUE_CHECKS%</td>
+<td>Performs the logic for the %IF_ACTIVE_TRACK_RS_ANY_BENDS_LACK_STRENGTH_DEFINITION%, %IF_ACTIVE_TRACK_RS_ANY_OPEN_NOTES_BEND% and %IF_ACTIVE_TRACK_RS_ANY_TECHNIQUES_MISSING_SUSTAIN% macros together, caching their results.</td>
+</tr>
+</tbody>
+</table><br>
+
+
 </blockquote>
 </blockquote>
 

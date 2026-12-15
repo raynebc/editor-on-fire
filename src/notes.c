@@ -2727,6 +2727,17 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		return 2;	//False
 	}
 
+	if(!ustricmp(macro, "IF_MIDI_EXPORT_ENABLED"))
+	{
+		if(eof_write_fof_files)
+		{	//If the "Save FoF/CH/Phase Shift files" export preference is enabled
+			dest_buffer[0] = '\0';
+			return 3;	//True
+		}
+
+		return 2;	//False
+	}
+
 	if(!ustricmp(macro, "IF_RB_EXPORT_ENABLED"))
 	{
 		if(eof_write_rb_files)

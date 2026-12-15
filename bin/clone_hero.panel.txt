@@ -3,6 +3,8 @@ Clone Hero Panel (%TEXT_FILE%)
 --------------------------
 %MOVE_UP_PIXELS_2%
 
+%!IF_MIDI_EXPORT_ENABLED%%DISPLAY_WARNING%Save FoF/CH/Phase Shift export is not enabled in File>%NEWLINE%Preferences>Import/Export.%FLUSH%%MOVE_DOWN_PIXELS_8%
+
 ;Don't display content for tracks not supported by Clone Hero
 %!IF_IS_LEGACY_GUITAR_TRACK%%!IF_IS_DRUM_TRACK%%!IF_IS_VOCAL_TRACK%%!IF_IS_KEYS_TRACK%This track is not supported by Clone Hero.%ENDPANEL%
 
