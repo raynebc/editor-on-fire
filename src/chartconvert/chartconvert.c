@@ -29,6 +29,8 @@ char events_reallocated[NUM_MIDI_TRACKS] = {0};
 		wchar_t * cl = GetCommandLineW();
 		utf_internal_argv = CommandLineToArgvW(cl, &utf_argc);
 		utf_argv = malloc(utf_argc * sizeof(char *));
+		if(!utf_argv)
+			return 1;	//Return failure
 
 		for(i = 0; i < utf_argc; i++)
 		{

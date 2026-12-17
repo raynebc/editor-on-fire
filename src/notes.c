@@ -89,6 +89,8 @@ char eof_notes_macro_drum_fill_missing_end_note[50];
 char eof_notes_macro_coda_error[50];
 char eof_notes_macro_coda_error_reason[50];
 char eof_notes_macro_coda_position[50];
+char eof_notes_macro_bre_error[50];
+char eof_notes_macro_bre_error_reason[50];
 char eof_notes_inactive_track_has_rs_warnings = 0;
 char eof_notes_inactive_track_has_rs_errors = 0;
 
@@ -475,7 +477,7 @@ int eof_expand_notes_window_text(char *src_buffer, char *dest_buffer, unsigned l
 
 int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel)
 {
-	unsigned long tracknum, tracksize, ctr, bitmask, pixelcount, count = 0;
+	unsigned long tracknum, tracksize, ctr, ctr2, bitmask, pixelcount, count = 0;
 	char album_art_filename[1024];
 	char *count_string, *color_string;
 	EOF_PRO_GUITAR_TRACK *tp = NULL;
@@ -1773,6 +1775,47 @@ int eof_expand_notes_window_macro(char *macro, char *dest_buffer, unsigned long 
 
 		coda_pos = eof_song_lookup_first_event_pos(eof_song, "[coda]", 0, 0xFFFF, 0);
 		eof_notes_panel_print_time(coda_pos, dest_buffer, panel->timeformat);	//Print in the current time format
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_BRE_ERROR"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_bre_error);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "FIRST_BRE_ERROR_REASON"))
+	{
+		snprintf(dest_buffer, dest_buffer_size, "%s", eof_notes_macro_bre_error_reason);
+
+		return 1;
+	}
+
+	if(!ustricmp(macro, "TRACK_FIRST_BRE"))
+	{
+		unsigned long notepos;
+		unsigned long coda_pos;	//Tracks whether the chart defines a coda, at which point a drum fill would be interpreted as a big rock ending instead
+
+		coda_pos = eof_song_lookup_first_event_pos(eof_song, "[coda]", 0, 0xFFFF, 0);
+		for(ctr2 = 0; ctr2 < eof_get_track_size(eof_song, eof_selected_track); ctr2++)
+		{	//For each note in the active track track
+			if(eof_get_note_type(eof_song, eof_selected_track, ctr2) != EOF_NOTE_SPECIAL)
+				continue;	//If this isn't a note in the BRE tab, skip it
+
+			if(coda_pos != ULONG_MAX)
+			{	//If a [coda] event was defined
+				notepos = eof_get_note_pos(eof_song, eof_selected_track, ctr2);
+				if(notepos >= coda_pos)
+				{	//If a BRE marker is defined at/after the [coda] event
+					snprintf(dest_buffer, dest_buffer_size, "%lums - %lums", notepos, notepos + eof_get_note_length(eof_song, eof_selected_track, ctr2));
+
+					return 1;
+				}
+			}
+		}
+		snprintf(dest_buffer, dest_buffer_size, "None");
 
 		return 1;
 	}
@@ -3404,6 +3447,7 @@ int eof_expand_notes_window_conditional_macro(char *macro, char *dest_buffer, un
 		return 2;	//False
 	}
 
+
 	#ifdef EOF_DEBUG
 	if(!unhandled)
 	{
@@ -4532,7 +4576,7 @@ int eof_expand_notes_window_conditional_rs_macro(char *macro, char *dest_buffer,
 
 int eof_expand_notes_window_conditional_track_macro(char *macro, char *dest_buffer, unsigned long dest_buffer_size, EOF_TEXT_PANEL *panel)
 {
-	unsigned long tracknum, tracksize, ctr, lead = 0, rhythm = 0, bass = 0, diff;
+	unsigned long tracknum, tracksize, ctr, ctr2, ctr3, lead = 0, rhythm = 0, bass = 0, diff;
 	int retval = 2;	//Consider this false unless an offending instance in the active track is found
 	char *count_string;
 	char restore_tech_view = 0;			//If tech view is in effect, it is temporarily disabled so that the correct note set can be examined
@@ -5223,6 +5267,117 @@ int eof_expand_notes_window_conditional_track_macro(char *macro, char *dest_buff
 		dest_buffer[0] = '\0';
 		return 3;	//True
 	}
+
+	if(!ustricmp(macro, "IF_ANY_TRACK_BRE_ERROR"))
+	{
+		unsigned long notepos;
+		unsigned long bre_start[EOF_TRACKS_MAX], bre_end[EOF_TRACKS_MAX];	//Track the BRE start/stop in each track
+		unsigned long coda_pos;	//Tracks whether the chart defines a coda, at which point a drum fill would be interpreted as a big rock ending instead
+
+		coda_pos = eof_song_lookup_first_event_pos(eof_song, "[coda]", 0, 0xFFFF, 0);
+		eof_notes_macro_bre_error[0] = '\0';	//Erase these strings
+		eof_notes_macro_bre_error_reason[0] = '\0';
+
+		for(ctr = 1; ctr < eof_song->tracks; ctr++)
+		{	//For each track in the project
+			unsigned long count = 0;
+
+			bre_start[ctr] = bre_end[ctr] = ULONG_MAX;		//Init these to reflect a BRE has not been found for this track yet
+			if(!eof_track_is_rock_band_3_compatible(eof_song, ctr))
+				continue;	//If this isn't a Rock Band compatible track, skip it
+
+			for(ctr2 = 0; ctr2 < eof_get_track_size(eof_song, ctr); ctr2++)
+			{	//For each note in this track
+				if(eof_get_note_type(eof_song, ctr, ctr2) != EOF_NOTE_SPECIAL)
+					continue;	//If this isn't a note in the BRE tab, skip it
+
+				if(coda_pos != ULONG_MAX)
+				{	//If a [coda] event was defined
+					notepos = eof_get_note_pos(eof_song, ctr, ctr2);
+					if(notepos < coda_pos)
+					{	//If a BRE marker is defined before the [coda] event
+						if(!eof_track_is_drum(eof_song, ctr))
+						{	//If this isn't a drum track
+							snprintf(eof_notes_macro_bre_error_reason, sizeof(eof_notes_macro_bre_error_reason) - 1, "BRE incorrectly defined before [coda] event:");
+							eof_notes_panel_print_time(notepos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+							snprintf(eof_notes_macro_bre_error, sizeof(eof_notes_macro_bre_error) - 1, "%s : pos %s", eof_song->track[ctr]->name, time_string);	//Write a string identifying the offending BRE marker
+							dest_buffer[0] = '\0';
+							return 3;	//True
+						}
+					}
+					else
+					{	//A BRE marker at/after the [coda] event's position is a valid big rock ending
+						count++;
+						if(count > 1)
+						{	//If more than one BRE is defined in this track
+							snprintf(eof_notes_macro_bre_error_reason, sizeof(eof_notes_macro_bre_error_reason) - 1, "BRE defined more than once in a track:");
+							eof_notes_panel_print_time(notepos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+							snprintf(eof_notes_macro_bre_error, sizeof(eof_notes_macro_bre_error) - 1, "%s : pos %s", eof_song->track[ctr]->name, time_string);	//Write a string identifying the offending BRE marker
+							dest_buffer[0] = '\0';
+							return 3;	//True
+						}
+						if(ctr < EOF_TRACKS_MAX)
+						{	//Bounds check
+							bre_start[ctr] = notepos;	//Record the start position of this BRE
+							bre_end[ctr] = notepos + eof_get_note_length(eof_song, ctr, ctr2);	//Record the end position as well
+						}
+						for(ctr3 = 1; ctr3 < ctr; ctr3++)
+						{	//For each of the previous tracks that were checked
+							if((bre_start[ctr3] != ULONG_MAX) && (bre_end[ctr3] != ULONG_MAX))
+							{	//If a big rock ending was documented for that track
+								if((bre_start[ctr3] != bre_start[ctr]) || (bre_end[ctr3] != bre_end[ctr]))
+								{	//If its start/end position are different than this track's big rock ending
+									snprintf(eof_notes_macro_bre_error_reason, sizeof(eof_notes_macro_bre_error_reason) - 1, "Tracks define different BRE timings:");
+									snprintf(eof_notes_macro_bre_error, sizeof(eof_notes_macro_bre_error) - 1, "%s %lums, %s %lums", eof_song->track[ctr3]->name, bre_start[ctr3], eof_song->track[ctr]->name, bre_start[ctr]);	//Write a string identifying the offending BRE markers
+									dest_buffer[0] = '\0';
+									return 3;	//True
+								}
+							}
+						}
+					}
+				}
+				else
+				{	//No [coda] event is defined, a big rock ending can't exist but a drum fill can
+					if(!eof_track_is_drum(eof_song, ctr))
+					{
+						snprintf(eof_notes_macro_bre_error_reason, sizeof(eof_notes_macro_bre_error_reason) - 1, "BRE incorrectly defined with no [coda] event:");
+						eof_notes_panel_print_time(notepos, time_string, panel->timeformat);	//Build the timestamp in the current time format
+						snprintf(eof_notes_macro_bre_error, sizeof(eof_notes_macro_bre_error) - 1, "%s : pos %s", eof_song->track[ctr]->name, time_string);	//Write a string identifying the offending BRE marker
+						dest_buffer[0] = '\0';
+						return 3;	//True
+					}
+				}
+			}//For each note in this track
+		}//For each track in the project
+
+		return 2;	//False
+	}
+
+	if(!ustricmp(macro, "IF_TRACK_BRE_DEFINED"))
+	{
+		unsigned long notepos;
+		unsigned long coda_pos;	//Tracks whether the chart defines a coda, at which point a drum fill would be interpreted as a big rock ending instead
+
+		coda_pos = eof_song_lookup_first_event_pos(eof_song, "[coda]", 0, 0xFFFF, 0);
+		for(ctr2 = 0; ctr2 < eof_get_track_size(eof_song, eof_selected_track); ctr2++)
+		{	//For each note in the active track track
+			if(eof_get_note_type(eof_song, eof_selected_track, ctr2) != EOF_NOTE_SPECIAL)
+				continue;	//If this isn't a note in the BRE tab, skip it
+
+			if(coda_pos != ULONG_MAX)
+			{	//If a [coda] event was defined
+				notepos = eof_get_note_pos(eof_song, eof_selected_track, ctr2);
+				if(notepos >= coda_pos)
+				{	//If a BRE marker is defined at/after the [coda] event
+					dest_buffer[0] = '\0';
+					return 3;	//True
+				}
+			}
+		}
+
+		return 2;	//False
+	}
+
 
 	#ifdef EOF_DEBUG
 	if(!unhandled)

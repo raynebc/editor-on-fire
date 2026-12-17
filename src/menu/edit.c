@@ -4790,6 +4790,9 @@ void eof_write_clipboard_note(PACKFILE *fp, EOF_SONG *sp, unsigned long track, u
 		{	//For each apreggio/handshape phrase in this track
 			if((np->pos >= tp->arpeggio[ctr].start_pos) && (np->pos <= tp->arpeggio[ctr].end_pos))
 			{	//If the note being written to the clipboard is inside this phrase
+				if(tp->arpeggio[ctr].difficulty != type)
+					continue;	//If this arpeggio/handshape isn't in the same difficulty as the note, skip it
+
 				arpeggnum = ctr;	//Record this phrase number
 				break;
 			}
