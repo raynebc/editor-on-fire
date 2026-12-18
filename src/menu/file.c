@@ -5568,8 +5568,8 @@ DIALOG eof_gp_import_dialog[] =
 	/* (proc)            (x)  (y)  (w)  (h)  (fg) (bg) (key) (flags) (d1) (d2) (dp)            (dp2) (dp3) */
 	{ eof_window_proc,0,   48,  500, 232, 2,   23,  0,    0,      0,   0,   "Import which GP track into the project's active track?",       NULL, NULL },
 	{ d_agup_list_proc,  12,  84,  400, 138, 2,   23,  0,    0,      0,   0,   (void *)eof_gp_tracks_list, NULL, NULL },
-	{ d_agup_push_proc,  425, 84,  68,  28,  2,   23,  'i',  D_EXIT, 0,   0,   "&Import",      NULL, (void *)eof_gp_import_track },
-	{ d_agup_button_proc,12,  235, 240, 28,  2,   23,  '\r', D_EXIT, 0,   0,   "Cancel",       NULL, NULL },
+	{ d_agup_push_proc,  425, 84,  68,  28,  2,   23,  '\r',  D_EXIT, 0,   0,   "Import",      NULL, (void *)eof_gp_import_track },
+	{ d_agup_button_proc,12,  235, 240, 28,  2,   23,  0, D_EXIT, 0,   0,   "Cancel",       NULL, NULL },
 	{ NULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL }
 };
 
@@ -6200,10 +6200,13 @@ int eof_gp_import_common(const char *fn)
 		}
 		else
 		{	//Otherwise launch the dialog to allow the user to select a track to import
+			int retval;
+
 			eof_color_dialog(eof_gp_import_dialog, gui_fg_color, gui_bg_color);
 			eof_conditionally_center_dialog(eof_gp_import_dialog);
-			if(eof_popup_dialog(eof_gp_import_dialog, 0) == 3)
-			{	//If the user canceled the import instead of selecting a track
+			retval = eof_popup_dialog(eof_gp_import_dialog, 0);
+			if(retval != 2)
+			{	//If the user did not click the import button, cancel the import
 				if(gp_import_undo_made)
 				{	//If the project had been modified by the import process
 					eof_menu_edit_undo();		//Undo the modification

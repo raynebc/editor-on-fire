@@ -785,6 +785,14 @@ See the detailed explanation earlier in this document for instructions on how to
 <td>%IF_CODA_DEFINED%</td>
 <td>Evaluates as true if there is a valid [coda] event (at/after which point a note starting in the BRE tab will be treated as a Big Rock Ending in Rock Band style games) defined.  This macro does not check for the existence of invalid definitions of [coda] also existing, use the other macros to test for that.</td>
 </tr>
+<tr>
+<td>%IF_ANY_TRACK_BRE_ERROR%</td>
+<td>Evaluates as true if a Big Rock Ending marker (any note in the BRE difficulty tab) is improperly defined in any track, in which case the %FIRST_BRE_ERROR_REASON% macro will print the details about invalid definition (BRE defined before a valid [coda] event, BRE defined more than once in the same track, BRE not defined at the same start and stop position in tracks) and the %FIRST_BRE_ERROR% macro will print the location of the offending marker.</td>
+</tr>
+<tr>
+<td>%IF_TRACK_BRE_DEFINED%</td>
+<td>Evaluates as true if there is a valid Big Rock Ending marker (any note in the BRE difficulty tab defined at/after a valid [coda] event).  This macro does not check for the existence of invalid Big Rock Ending definitions also existing, use the other macros to test for that.</td>
+</tr>
 </tbody>
 </table><br>
 
@@ -1299,6 +1307,14 @@ These macros are "expanded" into (replaced with) appropriate text which is print
 <td>%FIRST_CODA_ERROR%</td>
 <td>Prints the location of the first culprit of the %IF_CODA_EVENT_ERROR% conditional macro (the first invalid [coda] event definition in the project).</td>
 </tr>
+<tr>
+<td>%FIRST_BRE_ERROR_REASON%</td>
+<td>Prints the reason an event is being cited by the %IF_ANY_TRACK_BRE_ERROR% conditional macro (the first invalid Big Rock Ending marker definition in the project).</td>
+</tr>
+<tr>
+<td>%FIRST_BRE_ERROR%</td>
+<td>Prints the location of the first culprit of the %IF_ANY_TRACK_BRE_ERROR% conditional macro (the first invalid Big Rock Ending marker definition in the project).</td>
+</tr>
 
 
 <tr>
@@ -1676,6 +1692,10 @@ RSNAP:  BEATABLE notes with right snap status</td>
 <tr>
 <td>%FIRST_CODA%</td>
 <td>Prints the position at which the first valid [coda] event (at/after which point a note starting in the BRE tab will be treated as a Big Rock Ending in Rock Band style games) is defined.</td>
+</tr>
+<tr>
+<td>%TRACK_FIRST_BRE%</td>
+<td>Prints the start and stop position of where the first valid Big Rock Ending in the active track (a note in the BRE difficulty tab starting at/after the [coda] event) is defined.</td>
 </tr>
 </tbody>
 </table><br>
