@@ -1477,7 +1477,6 @@ void eof_prepare_undo(int type)
 	}
 	eof_redo_toggle = 0;
 	eof_undo_toggle = 1;
-	eof_window_title_dirty = 1;	//Redraw the window title to reflect the chart is modified
 	eof_window_title_dirty = 1;	//Indicate that the window title will need to be redrawn during the next normal render, to reflect whatever change is to follow this undo state
 	if(!eof_disable_backups && (eof_change_count % 10 == 0))
 	{	//If automatic backups are not disabled, backup the EOF project every 10 undo states

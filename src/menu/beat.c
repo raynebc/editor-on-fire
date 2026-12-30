@@ -309,7 +309,7 @@ DIALOG eof_rocksmith_section_dialog[] =
 {
 	/* (proc)             (x)  (y)  (w)  (h)  (fg) (bg) (key) (flags) (d1) (d2) (dp)                     (dp2) (dp3) */
 	{ eof_window_proc, 0,   0,   290, 450, 2,   23,  0,    0,      0,   0,   eof_rocksmith_section_dialog_string1, NULL, NULL },
-	{ d_agup_list_proc,   12,  35,  260, 320, 2,   23,  0,    0,      0,   0,   (void *)eof_rs_section_add_list, NULL, NULL },
+	{ d_agup_text_list_proc,   12,  35,  260, 320, 2,   23,  0,    0,      0,   0,   (void *)eof_rs_section_add_list, NULL, NULL },
 	{ d_agup_check_proc,  12,  364, 164, 16,  0,   0,   0,    0,      1,   0,   "Also add as RS phrase",  NULL, NULL },
 	{ d_agup_check_proc,  12,  384, 250, 16,  0,   0,   0,    0,      1,   0,   eof_events_add_dialog_string,  NULL, NULL },
 	{ d_agup_button_proc, 12,  410, 68,  28,  2,   23,  '\r', D_EXIT, 0,   0,   "OK",                    NULL, NULL },
@@ -3503,7 +3503,7 @@ int eof_rocksmith_section_dialog_add(void)
 		eof_rocksmith_section_dialog[3].flags = (eof_last_new_event_track_specific_status ? D_SELECTED : 0);	//Initialize the "specific to track" checkbox to the state it was last in when an event was added
 	}
 
-	if(eof_popup_dialog(eof_rocksmith_section_dialog, 0) == 4)
+	if(eof_popup_dialog(eof_rocksmith_section_dialog, 1) == 4)
 	{	//User clicked OK
 		newstring = eof_rs_predefined_sections[eof_rocksmith_section_dialog[1].d1].string;
 		newflags = EOF_EVENT_FLAG_RS_SECTION;	//By default, the event will only be a RS section
